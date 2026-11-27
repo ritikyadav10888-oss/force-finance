@@ -16,6 +16,36 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## User account API
+
+`POST /api/users` creates an `ACCOUNTANT` or `STAFF` account. Account creation requires an admin bearer token configured in the server environment as `USER_ADMIN_API_KEY`; requests return `503` until this key is configured.
+
+Send a JSON body with a `username` and a password between 8 and 72 characters. The `role` is optional and defaults to `STAFF`.
+
+```http
+POST /api/users
+Authorization: Bearer <USER_ADMIN_API_KEY>
+Content-Type: application/json
+
+{
+  "username": "jane",
+  "password": "replace-with-a-secure-password",
+  "role": "ACCOUNTANT"
+}
+```
+
+The response contains the created user’s `id`, `username`, `role`, and `createdAt`. Passwords are stored as bcrypt hashes and are not included in the response.
+
+## Create a user from the terminal
+
+Run this from the project root. The script loads `DATABASE_URL` from `.env`, prompts for a username and role, and asks for the password without displaying it:
+
+```bash
+npm run user:create
+```
+
+Press Enter at the role prompt to use `STAFF`. Accepted roles are `STAFF` and `ACCOUNTANT`. The script rejects duplicate usernames and stores passwords as bcrypt hashes.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

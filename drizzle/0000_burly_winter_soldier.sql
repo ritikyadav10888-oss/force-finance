@@ -1,0 +1,47 @@
+CREATE TABLE `bookings` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`turf_id` integer NOT NULL,
+	`turf_platform_id` integer NOT NULL,
+	`duration` text NOT NULL,
+	`date` text NOT NULL,
+	`user_id` integer NOT NULL,
+	`name` text NOT NULL,
+	`contact_number` text NOT NULL,
+	`total` integer NOT NULL,
+	`payment_mode` text DEFAULT 'CASH' NOT NULL,
+	`payment_status` text DEFAULT 'PENDING',
+	FOREIGN KEY (`turf_id`) REFERENCES `tuf`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`turf_platform_id`) REFERENCES `tufPlatform`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE TABLE `users` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`name` text NOT NULL,
+	`password` text NOT NULL,
+	`role` text DEFAULT 'STAFF' NOT NULL,
+	`createdAt` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `users_name_unique` ON `users` (`name`);--> statement-breakpoint
+CREATE TABLE `paymentRecords` (
+	`booking_id` integer NOT NULL,
+	`paymentMode` text NOT NULL,
+	`payment_description` text,
+	FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE TABLE `tufPlatform` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`name` text NOT NULL,
+	`turf_id` integer,
+	FOREIGN KEY (`turf_id`) REFERENCES `tuf`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE TABLE `tuf` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`name` text,
+	`address` text
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `tuf_name_unique` ON `tuf` (`name`);
