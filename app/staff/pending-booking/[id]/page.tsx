@@ -7,6 +7,7 @@ import {
     AdditionalItemForm,
     RemoveAdditionalItemButton,
 } from "@/components/booking/additional-item-form";
+import { PaymentRecords } from "@/components/booking/payment-records";
 import { db } from "@/db";
 import { additionalStuffs } from "@/db/model/additionalStuff.model";
 import { bookings } from "@/db/model/booking.model";
@@ -91,6 +92,8 @@ async function BookingDetails({
             .all(),
         db
             .select({
+                id: sql<number>`rowid`,
+                amount: paymentRecords.amount,
                 paymentMode: paymentRecords.paymentMode,
                 paymentDescription: paymentRecords.paymentDescription,
             })
@@ -103,8 +106,10 @@ async function BookingDetails({
         (sum, item) => sum + item.price * item.quantity,
         0,
     );
+    const groundChargesTotal = booking.total - additionalTotal;
     const totalAmountPaid = booking.totalAmountPaid ?? 0;
-    const totalAmountToPay = booking.total - totalAmountPaid;
+    const totalAmountToPay = Math.max(0, booking.total - totalAmountPaid);
+    const isPaid = totalAmountToPay === 0;
 
     return (
         <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
@@ -127,12 +132,12 @@ async function BookingDetails({
                     </div>
                     <span
                         className={
-                            booking.paymentStatus === "PAID"
+                            isPaid
                                 ? "w-fit rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700"
                                 : "w-fit rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800"
                         }
                     >
-                        {booking.paymentStatus ?? "PENDING"}
+                        {isPaid ? "PAID" : "PENDING"}
                     </span>
                 </header>
 
@@ -171,40 +176,6 @@ async function BookingDetails({
                 </section>
 
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div className="border-b border-slate-100 px-6 py-5">
-                        <h2 className="text-lg font-bold text-slate-900">Payment</h2>
-                    </div>
-                    <dl className="grid gap-x-8 gap-y-5 px-6 py-6 sm:grid-cols-2">
-                        <Detail label="Ground price" value={currencyFormatter.format(booking.groundPrice)} />
-                        <Detail label="Additional items" value={currencyFormatter.format(additionalTotal)} />
-                        <Detail label="Booking total" value={currencyFormatter.format(booking.total)} />
-                        <Detail label="Total amount paid" value={currencyFormatter.format(totalAmountPaid)} />
-                        <Detail label="Total amount to pay" value={currencyFormatter.format(totalAmountToPay)} />
-                        <Detail label="Payment status" value={booking.paymentStatus ?? "PENDING"} />
-                        <Detail label="Created by" value={booking.createdBy ?? "Unknown"} />
-                    </dl>
-
-                    {paymentHistory.length > 0 ? (
-                        <div className="border-t border-slate-100 px-6 py-5">
-                            <h3 className="font-semibold text-slate-900">Payment history</h3>
-                            <div className="mt-3 space-y-2">
-                                {paymentHistory.map((payment, index) => (
-                                    <div
-                                        className="flex flex-col gap-1 rounded-lg bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-                                        key={`${payment.paymentMode}-${index}`}
-                                    >
-                                        <span className="font-medium text-slate-800">{payment.paymentMode}</span>
-                                        <span className="text-sm text-slate-600">
-                                            {payment.paymentDescription || "No description"}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    ) : null}
-                </section>
-
-                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
                         <h2 className="text-lg font-bold text-slate-900">Additional items</h2>
                         <AdditionalItemForm bookingId={booking.id} />
@@ -238,8 +209,68 @@ async function BookingDetails({
                         </div>
                     )}
                 </section>
+
+                <PaymentRecords
+                    bookingId={booking.id}
+                    amountPaid={totalAmountPaid}
+                    payments={paymentHistory}
+                />
+
+                <section className="overflow-hidden rounded-2xl border border-indigo-200 bg-white shadow-sm">
+                    <div className="border-b border-slate-100 bg-indigo-50 px-6 py-5">
+                        <h2 className="text-lg font-bold text-slate-900">Booking total</h2>
+                        <p className="mt-1 text-sm text-slate-600">
+                            Complete summary of charges and payments.
+                        </p>
+                    </div>
+                    <dl className="space-y-4 px-6 py-6">
+                        <SummaryRow
+                            label="Ground charges total"
+                            value={currencyFormatter.format(groundChargesTotal)}
+                        />
+                        <SummaryRow
+                            label="Additional items total"
+                            value={currencyFormatter.format(additionalTotal)}
+                        />
+                        <SummaryRow
+                            label="Total charges"
+                            value={currencyFormatter.format(booking.total)}
+                        />
+                        <SummaryRow
+                            label="Payments received"
+                            value={`− ${currencyFormatter.format(totalAmountPaid)}`}
+                        />
+                        <div className="border-t border-slate-200 pt-4">
+                            <div className="flex items-end justify-between gap-4">
+                                <dt className="font-semibold text-slate-700">Final amount to pay</dt>
+                                <dd
+                                    className={
+                                        isPaid
+                                            ? "text-2xl font-bold text-emerald-700"
+                                            : "text-2xl font-bold text-slate-900"
+                                    }
+                                >
+                                    {currencyFormatter.format(totalAmountToPay)}
+                                </dd>
+                            </div>
+                            <p className="mt-2 text-sm text-slate-500">
+                                Payment status: {isPaid ? "Paid" : "Pending"}
+                            </p>
+                        </div>
+                        <SummaryRow label="Created by" value={booking.createdBy ?? "Unknown"} />
+                    </dl>
+                </section>
             </div>
         </main>
+    );
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+    return (
+        <div className="flex items-center justify-between gap-4">
+            <dt className="text-sm text-slate-600">{label}</dt>
+            <dd className="font-semibold text-slate-900">{value}</dd>
+        </div>
     );
 }
 

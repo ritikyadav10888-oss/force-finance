@@ -64,7 +64,11 @@ export async function POST(
     try {
         const added = db.transaction((transaction) => {
             const booking = transaction
-                .select({ id: bookings.id })
+                .select({
+                    id: bookings.id,
+                    total: bookings.total,
+                    totalAmountPaid: bookings.totalAmountPaid,
+                })
                 .from(bookings)
                 .where(eq(bookings.id, bookingId))
                 .get();
@@ -78,9 +82,13 @@ export async function POST(
                 .values({ bookingId, name, price, quantity })
                 .run();
 
+            const updatedTotal = booking.total + amount;
             transaction
                 .update(bookings)
-                .set({ total: sql<number>`${bookings.total} + ${amount}` })
+                .set({
+                    total: updatedTotal,
+                    paymentStatus: (booking.totalAmountPaid ?? 0) >= updatedTotal ? "PAID" : "PENDING",
+                })
                 .where(eq(bookings.id, bookingId))
                 .run();
 
@@ -161,6 +169,19 @@ export async function DELETE(
                 return false;
             }
 
+            const booking = transaction
+                .select({
+                    total: bookings.total,
+                    totalAmountPaid: bookings.totalAmountPaid,
+                })
+                .from(bookings)
+                .where(eq(bookings.id, bookingId))
+                .get();
+
+            if (!booking) {
+                return false;
+            }
+
             transaction
                 .delete(additionalStuffs)
                 .where(
@@ -171,10 +192,13 @@ export async function DELETE(
                 )
                 .run();
 
+            const updatedTotal = booking.total - item.price * item.quantity;
             transaction
                 .update(bookings)
                 .set({
-                    total: sql<number>`${bookings.total} - ${item.price * item.quantity}`,
+                    total: updatedTotal,
+                    paymentStatus:
+                        (booking.totalAmountPaid ?? 0) >= updatedTotal ? "PAID" : "PENDING",
                 })
                 .where(eq(bookings.id, bookingId))
                 .run();

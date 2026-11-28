@@ -11,6 +11,8 @@ export const paymentRecords = sqliteTable("paymentRecords", {
         .notNull()
         .references(() => bookings.id),
 
+    amount: integer("amount").notNull().default(0),
+
     paymentMode: text("paymentMode").notNull(),
 
     paymentDescription: text("payment_description")

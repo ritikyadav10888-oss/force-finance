@@ -1,0 +1,1 @@
+ALTER TABLE `paymentRecords` ADD `amount` integer DEFAULT 0 NOT NULL;

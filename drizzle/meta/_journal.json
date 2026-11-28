@@ -15,6 +15,13 @@
       "when": 1795848204068,
       "tag": "0001_amusing_ulik",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795849921627,
+      "tag": "0002_add_payment_amount",
+      "breakpoints": true
     }
   ]
 }
