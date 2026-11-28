@@ -1,14 +1,23 @@
+CREATE TABLE `stuff_purchase` (
+	`booking_id` integer NOT NULL,
+	`name` text NOT NULL,
+	`price` integer NOT NULL,
+	`quantity` integer NOT NULL,
+	FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
 CREATE TABLE `bookings` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`turf_id` integer NOT NULL,
 	`turf_platform_id` integer NOT NULL,
 	`duration` text NOT NULL,
 	`date` text NOT NULL,
+	`time` text NOT NULL,
 	`user_id` integer NOT NULL,
 	`name` text NOT NULL,
 	`contact_number` text NOT NULL,
+	`ground_price` integer NOT NULL,
 	`total` integer NOT NULL,
-	`payment_mode` text DEFAULT 'CASH' NOT NULL,
 	`payment_status` text DEFAULT 'PENDING',
 	FOREIGN KEY (`turf_id`) REFERENCES `tuf`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`turf_platform_id`) REFERENCES `tufPlatform`(`id`) ON UPDATE no action ON DELETE no action,

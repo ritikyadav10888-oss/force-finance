@@ -1,7 +1,7 @@
 import { db } from "@/db";
 import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { authorizeAdminApi } from "@/lib/auth/admin-api";
 import { createGroundValidator } from "@/validators/admin/create-ground.validator";
 
@@ -42,6 +42,24 @@ export async function POST(request: Request) {
 
         if (!selectedTurf) {
             return Response.json({ error: "Turf not found." }, { status: 404 });
+        }
+
+        const existingPlatform = await db
+            .select({ id: turfPlatform.id })
+            .from(turfPlatform)
+            .where(
+                and(
+                    eq(turfPlatform.turfId, validation.data.turfId),
+                    eq(turfPlatform.name, validation.data.name),
+                ),
+            )
+            .get();
+
+        if (existingPlatform) {
+            return Response.json(
+                { error: "A ground with this name already exists for the selected turf." },
+                { status: 409 },
+            );
         }
 
         const [createdPlatform] = await db

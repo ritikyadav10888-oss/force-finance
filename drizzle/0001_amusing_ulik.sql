@@ -1,0 +1,1 @@
+ALTER TABLE `bookings` ADD `total_amount_paid` integer DEFAULT 0;

@@ -1,9 +1,61 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "33d4b3c2-5fd4-469d-bb3c-aa2481c4e31d",
+  "id": "a760c0d2-e7b6-4511-bc19-a555ec8dc7ce",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
+    "stuff_purchase": {
+      "name": "stuff_purchase",
+      "columns": {
+        "booking_id": {
+          "name": "booking_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "price": {
+          "name": "price",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "stuff_purchase_booking_id_bookings_id_fk": {
+          "name": "stuff_purchase_booking_id_bookings_id_fk",
+          "tableFrom": "stuff_purchase",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "bookings": {
       "name": "bookings",
       "columns": {
@@ -42,6 +94,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "time": {
+          "name": "time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "user_id": {
           "name": "user_id",
           "type": "integer",
@@ -63,20 +122,19 @@
           "notNull": true,
           "autoincrement": false
         },
+        "ground_price": {
+          "name": "ground_price",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "total": {
           "name": "total",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "payment_mode": {
-          "name": "payment_mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'CASH'"
         },
         "payment_status": {
           "name": "payment_status",
