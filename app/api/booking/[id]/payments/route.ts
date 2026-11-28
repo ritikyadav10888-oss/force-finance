@@ -98,6 +98,10 @@ export async function POST(
                 return "not-found" as const;
             }
 
+            if ((booking.totalAmountPaid ?? 0) >= booking.total) {
+                return "paid" as const;
+            }
+
             const updatedAmountPaid = (booking.totalAmountPaid ?? 0) + validation.data.amount;
 
             if (updatedAmountPaid > booking.total) {
@@ -128,6 +132,13 @@ export async function POST(
 
         if (result === "not-found") {
             return Response.json({ error: "Booking not found." }, { status: 404 });
+        }
+
+        if (result === "paid") {
+            return Response.json(
+                { error: "Payments cannot be changed after a booking is paid." },
+                { status: 409 },
+            );
         }
 
         if (result === "exceeds-balance") {
@@ -174,6 +185,23 @@ export async function DELETE(
 
     try {
         const result = db.transaction((transaction) => {
+            const booking = transaction
+                .select({
+                    total: bookings.total,
+                    totalAmountPaid: bookings.totalAmountPaid,
+                })
+                .from(bookings)
+                .where(eq(bookings.id, bookingId))
+                .get();
+
+            if (!booking) {
+                return "not-found" as const;
+            }
+
+            if ((booking.totalAmountPaid ?? 0) >= booking.total) {
+                return "paid" as const;
+            }
+
             const payment = transaction
                 .select({ amount: paymentRecords.amount })
                 .from(paymentRecords)
@@ -186,19 +214,6 @@ export async function DELETE(
                 .get();
 
             if (!payment) {
-                return "not-found" as const;
-            }
-
-            const booking = transaction
-                .select({
-                    total: bookings.total,
-                    totalAmountPaid: bookings.totalAmountPaid,
-                })
-                .from(bookings)
-                .where(eq(bookings.id, bookingId))
-                .get();
-
-            if (!booking) {
                 return "not-found" as const;
             }
 
@@ -231,6 +246,13 @@ export async function DELETE(
 
         if (result === "not-found") {
             return Response.json({ error: "Payment record not found." }, { status: 404 });
+        }
+
+        if (result === "paid") {
+            return Response.json(
+                { error: "Payments cannot be changed after a booking is paid." },
+                { status: 409 },
+            );
         }
 
         return Response.json({ success: true });

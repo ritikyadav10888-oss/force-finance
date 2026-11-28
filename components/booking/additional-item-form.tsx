@@ -5,16 +5,19 @@ import { useRouter } from "next/navigation";
 
 type AdditionalItemFormProps = {
     bookingId: number;
+    isPaid: boolean;
 };
 
 type RemoveAdditionalItemButtonProps = {
     bookingId: number;
     itemId: number;
+    isPaid: boolean;
 };
 
 export function RemoveAdditionalItemButton({
     bookingId,
     itemId,
+    isPaid,
 }: RemoveAdditionalItemButtonProps) {
     const router = useRouter();
     const [isRemoving, setIsRemoving] = useState(false);
@@ -60,7 +63,7 @@ export function RemoveAdditionalItemButton({
             <button
                 aria-label="Remove item"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-200 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={isRemoving}
+                disabled={isPaid || isRemoving}
                 onClick={removeItem}
                 title="Remove item"
                 type="button"
@@ -80,7 +83,7 @@ export function RemoveAdditionalItemButton({
     );
 }
 
-export function AdditionalItemForm({ bookingId }: AdditionalItemFormProps) {
+export function AdditionalItemForm({ bookingId, isPaid }: AdditionalItemFormProps) {
     const router = useRouter();
     const [isOpen, setIsOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -137,10 +140,10 @@ export function AdditionalItemForm({ bookingId }: AdditionalItemFormProps) {
     return (
         <div>
             <button
-                aria-expanded={isOpen}
-                aria-label={isOpen ? "Close add item form" : "Add item to booking"}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
-                disabled={isSubmitting}
+                aria-expanded={isOpen && !isPaid}
+                aria-label={isOpen && !isPaid ? "Close add item form" : "Add item to booking"}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={isPaid || isSubmitting}
                 onClick={() => {
                     setIsOpen((open) => !open);
                     setError("");
@@ -149,7 +152,7 @@ export function AdditionalItemForm({ bookingId }: AdditionalItemFormProps) {
                 title="Add item"
                 type="button"
             >
-                {isOpen ? (
+                {isOpen && !isPaid ? (
                     <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24">
                         <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
                     </svg>
@@ -164,7 +167,7 @@ export function AdditionalItemForm({ bookingId }: AdditionalItemFormProps) {
                 <p className="mt-3 text-sm text-emerald-700" role="status">{message}</p>
             ) : null}
 
-            {isOpen ? (
+            {isOpen && !isPaid ? (
                 <form className="mt-4 space-y-4 rounded-xl bg-slate-50 p-4" onSubmit={handleSubmit}>
                     {error ? (
                         <p className="text-sm text-red-700" role="alert">{error}</p>

@@ -116,9 +116,9 @@ async function BookingDetails({
             <div className="mx-auto max-w-4xl space-y-6">
                 <Link
                     className="text-sm font-medium text-indigo-600 hover:text-indigo-700"
-                    href="/staff/pending-booking"
+                    href="/staff"
                 >
-                    ← Back to pending bookings
+                    ← Back to bookings
                 </Link>
 
                 <header className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -165,20 +165,32 @@ async function BookingDetails({
                     <div className="border-b border-slate-100 px-6 py-5">
                         <h2 className="text-lg font-bold text-slate-900">Session</h2>
                     </div>
-                    <dl className="grid gap-x-8 gap-y-5 px-6 py-6 sm:grid-cols-2">
+                    <dl className="grid gap-x-8 gap-y-5 px-6 py-6 sm:grid-cols-3">
                         <Detail label="Turf" value={booking.turfName ?? `Turf #${booking.turfId}`} />
-                        <Detail label="Turf address" value={booking.turfAddress ?? "Not provided"} />
+                        <Detail
+                            className="sm:col-span-2"
+                            label="Turf address"
+                            value={booking.turfAddress ?? "Not provided"}
+                        />
                         <Detail label="Ground" value={booking.groundName ?? `Ground #${booking.turfPlatformId}`} />
                         <Detail label="Date" value={booking.date} />
                         <Detail label="Time" value={booking.time} />
+                        <Detail
+                            label="Ground rate"
+                            value={currencyFormatter.format(booking.groundPrice)}
+                        />
                         <Detail label="Duration" value={booking.duration} />
+                        <Detail
+                            label="Ground charges"
+                            value={currencyFormatter.format(groundChargesTotal)}
+                        />
                     </dl>
                 </section>
 
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
                         <h2 className="text-lg font-bold text-slate-900">Additional items</h2>
-                        <AdditionalItemForm bookingId={booking.id} />
+                        <AdditionalItemForm bookingId={booking.id} isPaid={isPaid} />
                     </div>
                     {additionalItems.length === 0 ? (
                         <p className="px-6 py-6 text-sm text-slate-500">No additional items purchased.</p>
@@ -202,6 +214,7 @@ async function BookingDetails({
                                         <RemoveAdditionalItemButton
                                             bookingId={booking.id}
                                             itemId={item.id}
+                                            isPaid={isPaid}
                                         />
                                     </div>
                                 </div>
@@ -213,6 +226,7 @@ async function BookingDetails({
                 <PaymentRecords
                     bookingId={booking.id}
                     amountPaid={totalAmountPaid}
+                    isPaid={isPaid}
                     payments={paymentHistory}
                 />
 
@@ -300,12 +314,14 @@ function BookingDetailsFallback() {
 function Detail({
     label,
     value,
+    className,
 }: {
     label: string;
     value: React.ReactNode;
+    className?: string;
 }) {
     return (
-        <div>
+        <div className={className}>
             <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
             <dd className="mt-1 font-medium text-slate-900">{value}</dd>
         </div>

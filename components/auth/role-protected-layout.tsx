@@ -1,5 +1,8 @@
 import { Suspense, type ReactNode } from "react";
 
+import { AdminNavbar } from "@/components/admin/admin-navbar";
+import { StaffNavbar } from "@/components/staff/staff-navbar";
+import Navbar from "@/components/ui/Navbar";
 import { getCurrentUserForRole } from "@/lib/auth/current-user";
 import type { users } from "@/db/model/user.model";
 
@@ -27,5 +30,13 @@ async function ProtectedContent({
     children: ReactNode;
 }) {
     await getCurrentUserForRole(role);
-    return children;
+    return (
+        <>
+            <Navbar>
+                {role === "ADMIN" && <AdminNavbar />}
+                {role === "STAFF" && <StaffNavbar />}
+            </Navbar>
+            {children}
+        </>
+    );
 }

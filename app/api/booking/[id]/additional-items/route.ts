@@ -74,7 +74,11 @@ export async function POST(
                 .get();
 
             if (!booking) {
-                return false;
+                return "not-found" as const;
+            }
+
+            if ((booking.totalAmountPaid ?? 0) >= booking.total) {
+                return "paid" as const;
             }
 
             transaction
@@ -92,11 +96,18 @@ export async function POST(
                 .where(eq(bookings.id, bookingId))
                 .run();
 
-            return true;
+            return "added" as const;
         });
 
-        if (!added) {
+        if (added === "not-found") {
             return Response.json({ error: "Booking not found." }, { status: 404 });
+        }
+
+        if (added === "paid") {
+            return Response.json(
+                { error: "Items cannot be changed after a booking is paid." },
+                { status: 409 },
+            );
         }
 
         return Response.json({ success: true }, { status: 201 });
@@ -151,6 +162,23 @@ export async function DELETE(
 
     try {
         const removed = db.transaction((transaction) => {
+            const booking = transaction
+                .select({
+                    total: bookings.total,
+                    totalAmountPaid: bookings.totalAmountPaid,
+                })
+                .from(bookings)
+                .where(eq(bookings.id, bookingId))
+                .get();
+
+            if (!booking) {
+                return "not-found" as const;
+            }
+
+            if ((booking.totalAmountPaid ?? 0) >= booking.total) {
+                return "paid" as const;
+            }
+
             const item = transaction
                 .select({
                     price: additionalStuffs.price,
@@ -166,20 +194,7 @@ export async function DELETE(
                 .get();
 
             if (!item) {
-                return false;
-            }
-
-            const booking = transaction
-                .select({
-                    total: bookings.total,
-                    totalAmountPaid: bookings.totalAmountPaid,
-                })
-                .from(bookings)
-                .where(eq(bookings.id, bookingId))
-                .get();
-
-            if (!booking) {
-                return false;
+                return "not-found" as const;
             }
 
             transaction
@@ -203,11 +218,18 @@ export async function DELETE(
                 .where(eq(bookings.id, bookingId))
                 .run();
 
-            return true;
+            return "removed" as const;
         });
 
-        if (!removed) {
+        if (removed === "not-found") {
             return Response.json({ error: "Additional item not found." }, { status: 404 });
+        }
+
+        if (removed === "paid") {
+            return Response.json(
+                { error: "Items cannot be changed after a booking is paid." },
+                { status: 409 },
+            );
         }
 
         return Response.json({ success: true });

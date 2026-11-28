@@ -14,6 +14,7 @@ type PaymentRecordsProps = {
     bookingId: number;
     amountPaid: number;
     payments: PaymentRecord[];
+    isPaid: boolean;
 };
 
 const currencyFormatter = new Intl.NumberFormat("en-IN", {
@@ -39,6 +40,7 @@ export function PaymentRecords({
     bookingId,
     amountPaid,
     payments,
+    isPaid,
 }: PaymentRecordsProps) {
     const router = useRouter();
     const [isOpen, setIsOpen] = useState(false);
@@ -116,10 +118,10 @@ export function PaymentRecords({
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
                 <h2 className="text-lg font-bold text-slate-900">Payments received</h2>
                 <button
-                    aria-expanded={isOpen}
-                    aria-label={isOpen ? "Close payment form" : "Record payment"}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
-                    disabled={isSubmitting}
+                    aria-expanded={isOpen && !isPaid}
+                    aria-label={isOpen && !isPaid ? "Close payment form" : "Record payment"}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={isPaid || isSubmitting}
                     onClick={() => {
                         setIsOpen((open) => !open);
                         setError("");
@@ -127,7 +129,7 @@ export function PaymentRecords({
                     title="Record payment"
                     type="button"
                 >
-                    {isOpen ? (
+                    {isOpen && !isPaid ? (
                         <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24">
                             <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
                         </svg>
@@ -154,7 +156,7 @@ export function PaymentRecords({
                 </p>
             ) : null}
 
-            {isOpen ? (
+            {isOpen && !isPaid ? (
                 <form className="m-6 space-y-4 rounded-xl bg-slate-50 p-4" onSubmit={addPayment}>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <label className="text-sm font-medium text-slate-700">
@@ -222,7 +224,7 @@ export function PaymentRecords({
                             <button
                                 aria-label="Remove payment"
                                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                                disabled={isSubmitting}
+                                disabled={isPaid || isSubmitting}
                                 onClick={() => void removePayment(payment.id)}
                                 title="Remove payment"
                                 type="button"

@@ -1,5 +1,3 @@
-import { AdminNavbar } from "@/components/admin/admin-navbar";
-
 export type TurfRecord = {
     id: number;
     name: string | null;
@@ -22,16 +20,11 @@ export function AdminPanel({ initialTurfs: turfs, initialPlatforms: platforms }:
         <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
             <div className="mx-auto max-w-6xl space-y-8">
                 <header>
-                    <p className="text-sm font-semibold uppercase tracking-widest text-indigo-600">
-                        Administration
-                    </p>
-                    <h1 className="mt-2 text-3xl font-bold text-slate-900">Turf dashboard</h1>
+                    <h1 className="text-3xl font-bold text-slate-900">Turf dashboard</h1>
                     <p className="mt-2 text-slate-600">
                         View all turfs and their grounds, or use the actions below to manage them.
                     </p>
                 </header>
-
-                <AdminNavbar />
 
                 <section aria-labelledby="turfs-heading" id="all-turfs">
                     <div className="mb-4">
@@ -88,27 +81,6 @@ export function AdminPanel({ initialTurfs: turfs, initialPlatforms: platforms }:
                     )}
                 </section>
 
-                <section aria-labelledby="unassigned-heading">
-                    <h2 className="text-xl font-semibold text-slate-900" id="unassigned-heading">
-                        Unassigned grounds
-                    </h2>
-                    {platforms.filter((platform) => platform.turfId === null).length === 0 ? (
-                        <p className="mt-2 text-sm text-slate-500">No unassigned grounds.</p>
-                    ) : (
-                        <ul className="mt-3 flex flex-wrap gap-2">
-                            {platforms
-                                .filter((platform) => platform.turfId === null)
-                                .map((platform) => (
-                                    <li
-                                        className="rounded-full bg-amber-50 px-3 py-1.5 text-sm text-amber-800"
-                                        key={platform.id}
-                                    >
-                                        {platform.name}
-                                    </li>
-                                ))}
-                        </ul>
-                    )}
-                </section>
             </div>
         </main>
     );
