@@ -3,16 +3,15 @@ import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { users } from "@/db/model/user.model";
-
-import { loginSchema } from "@/schema/auth.schema";
 import { verifyPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
+import { loginValidator } from "@/validators/auth.validators";
 
 export async function POST(request: Request) {
     try {
         const body = await request.json();
 
-        const validation = loginSchema.safeParse(body);
+        const validation = loginValidator.safeParse(body);
 
         if (!validation.success) {
             return NextResponse.json(
@@ -51,14 +50,11 @@ export async function POST(request: Request) {
         await createSession(user.id, user.role);
 
         return NextResponse.json({
-            message: "Login successful",
-            user: {
-                id: user.id,
-                name: user.username,
-                role: user.role,
-            },
-        });
-
+            role: user.role
+        }, {
+            status: 203
+        }
+        );
     } catch {
         return NextResponse.json(
             { error: "Something went wrong" },

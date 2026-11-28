@@ -13,13 +13,10 @@ const key = new TextEncoder().encode(secret);
 
 const COOKIE_NAME = "session";
 
-export async function createSession(
-    userId: number,
-    role: (typeof USER_ROLES)[number],
-) {
+export async function createSession(userId: number, role: (typeof USER_ROLES)[number]) {
     const token = await new SignJWT({
         sub: String(userId),
-        role,
+        role
     })
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt()
@@ -48,7 +45,6 @@ export async function getSession() {
         const { payload } = await jwtVerify(token, key);
 
         if (!payload.sub) return null;
-
         return {
             userId: Number(payload.sub),
         };

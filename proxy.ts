@@ -21,6 +21,10 @@ export async function proxy(request: NextRequest) {
             return NextResponse.next();
         }
 
+        if (payload.role === "ADMIN") {
+            return NextResponse.redirect(new URL("/admin", request.url));
+        }
+
         if (payload.role === "ACCOUNTANT") {
             return NextResponse.redirect(new URL("/accountant", request.url));
         }

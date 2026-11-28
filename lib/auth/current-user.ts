@@ -10,6 +10,10 @@ import { getSession } from "@/lib/auth/session";
 type UserRole = typeof users.$inferSelect.role;
 
 function dashboardPathForRole(role: UserRole): string {
+    if (role === "ADMIN") {
+        return "/admin";
+    }
+
     return role === "ACCOUNTANT" ? "/accountant" : "/staff";
 }
 

@@ -77,7 +77,7 @@ function isUniqueConstraintError(error: unknown): boolean {
 async function main() {
     try {
         const username = (await ask("Username: ")).trim();
-        const roleInput = (await ask("Role (ACCOUNTANT/STAFF) [STAFF]: ")).trim().toUpperCase();
+        const roleInput = (await ask("Role (ADMIN/ACCOUNTANT/STAFF) [STAFF]: ")).trim().toUpperCase();
         const password = await askForPassword();
 
         const validation = userInputSchema.safeParse({

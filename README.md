@@ -18,7 +18,7 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 ## User account API
 
-`POST /api/users` creates an `ACCOUNTANT` or `STAFF` account. Account creation requires an admin bearer token configured in the server environment as `USER_ADMIN_API_KEY`; requests return `503` until this key is configured.
+`POST /api/users` creates an `ADMIN`, `ACCOUNTANT`, or `STAFF` account. Account creation requires an admin bearer token configured in the server environment as `USER_ADMIN_API_KEY`; requests return `503` until this key is configured.
 
 Send a JSON body with a `username` and a password between 8 and 72 characters. The `role` is optional and defaults to `STAFF`.
 
@@ -44,7 +44,11 @@ Run this from the project root. The script loads `DATABASE_URL` from `.env`, pro
 npm run user:create
 ```
 
-Press Enter at the role prompt to use `STAFF`. Accepted roles are `STAFF` and `ACCOUNTANT`. The script rejects duplicate usernames and stores passwords as bcrypt hashes.
+Press Enter at the role prompt to use `STAFF`. Accepted roles are `ADMIN`, `STAFF`, and `ACCOUNTANT`. Create an admin account with this script to access `/admin`. The script rejects duplicate usernames and stores passwords as bcrypt hashes.
+
+## Admin turf management
+
+Sign in as an `ADMIN` user to open `/admin`. The page lists all turfs and their assigned platforms, lets admins create turfs and platforms, and allows assigning each unassigned platform to one turf. Platforms already assigned to a turf are no longer available for reassignment.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
