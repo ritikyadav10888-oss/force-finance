@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useTransition, type ChangeEvent, type FormEvent } from "react";
 
 type Booking = {
     id: number;
@@ -18,7 +19,7 @@ type Ground = {
     name: string;
 };
 
-type PaymentFilter = "ALL" | "PAID" | "UNPAID";
+export type PaymentFilter = "ALL" | "PAID" | "UNPAID";
 
 const currencyFormatter = new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -29,33 +30,101 @@ const currencyFormatter = new Intl.NumberFormat("en-IN", {
 export function BookingList({
     bookings,
     grounds,
+    search,
+    startDate,
+    endDate,
+    selectedGroundId,
+    paymentFilter,
+    page,
+    pageSize,
+    totalBookings,
+    totalPages,
 }: {
     bookings: Booking[];
     grounds: Ground[];
+    search: string;
+    startDate: string;
+    endDate: string;
+    selectedGroundId: number | null;
+    paymentFilter: PaymentFilter;
+    page: number;
+    pageSize: number;
+    totalBookings: number;
+    totalPages: number;
 }) {
-    const [search, setSearch] = useState("");
-    const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>("ALL");
-    const [bookingDate, setBookingDate] = useState("");
-    const [groundId, setGroundId] = useState("");
+    const router = useRouter();
+    const [isPending, startTransition] = useTransition();
+    const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const filteredBookings = useMemo(() => {
-        const query = search.trim().toLocaleLowerCase();
-
-        return bookings.filter((booking) => {
-            const matchesSearch =
-                query.length === 0 ||
-                booking.name.toLocaleLowerCase().includes(query) ||
-                String(booking.id).includes(query);
-            const isPaid = booking.amountPaid >= booking.total;
-            const matchesPayment =
-                paymentFilter === "ALL" ||
-                (paymentFilter === "PAID" ? isPaid : !isPaid);
-            const matchesDate = bookingDate === "" || booking.date === bookingDate;
-            const matchesGround = groundId === "" || String(booking.groundId) === groundId;
-
-            return matchesSearch && matchesPayment && matchesDate && matchesGround;
+    function navigateWithFilters(form: HTMLFormElement) {
+        const params = new URLSearchParams();
+        new FormData(form).forEach((value, key) => {
+            if (typeof value === "string" && value !== "") {
+                params.set(key, value);
+            }
         });
-    }, [bookingDate, bookings, groundId, paymentFilter, search]);
+
+        const query = params.toString();
+        startTransition(() => {
+            router.replace(query ? `/staff?${query}` : "/staff", { scroll: false });
+        });
+    }
+
+    function handleFilterChange(event: ChangeEvent<HTMLFormElement>) {
+        const form = event.currentTarget;
+        const target = event.target;
+
+        if (searchTimeout.current) {
+            clearTimeout(searchTimeout.current);
+            searchTimeout.current = null;
+        }
+
+        if (target instanceof HTMLInputElement && target.name === "search") {
+            searchTimeout.current = setTimeout(() => {
+                navigateWithFilters(form);
+                searchTimeout.current = null;
+            }, 300);
+            return;
+        }
+
+        navigateWithFilters(form);
+    }
+
+    function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (searchTimeout.current) {
+            clearTimeout(searchTimeout.current);
+            searchTimeout.current = null;
+        }
+        navigateWithFilters(event.currentTarget);
+    }
+
+    function pageHref(targetPage: number) {
+        const params = new URLSearchParams();
+        if (search) params.set("search", search);
+        if (startDate) params.set("startDate", startDate);
+        if (endDate) params.set("endDate", endDate);
+        if (selectedGroundId !== null) params.set("ground", String(selectedGroundId));
+        if (paymentFilter !== "ALL") params.set("payment", paymentFilter);
+        params.set("limit", String(pageSize));
+        params.set("page", String(targetPage));
+        return `/staff?${params.toString()}`;
+    }
+
+    function goToPage(targetPage: number) {
+        if (searchTimeout.current) {
+            clearTimeout(searchTimeout.current);
+            searchTimeout.current = null;
+        }
+
+        startTransition(() => {
+            router.push(pageHref(targetPage), { scroll: false });
+        });
+    }
+
+    const firstBooking = totalBookings === 0 ? 0 : (page - 1) * pageSize + 1;
+    const lastBooking = Math.min(page * pageSize, totalBookings);
+    const visiblePages = getVisiblePages(page, totalPages);
 
     return (
         <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
@@ -67,10 +136,16 @@ export function BookingList({
                     </p>
                 </header>
 
-                <section
-                    aria-label="Booking filters"
-                    className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 sm:items-end xl:grid-cols-[minmax(0,1fr)_auto_auto_auto]"
+                <form
+                    action="/staff"
+                    className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 sm:items-end 2xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]"
+                    method="get"
+                    onChange={handleFilterChange}
+                    onSubmit={handleFormSubmit}
+                    role="search"
                 >
+                    <input name="limit" type="hidden" value={pageSize} />
+                    <input name="page" type="hidden" value="1" />
                     <div>
                         <label
                             className="mb-1.5 block text-sm font-medium text-slate-700"
@@ -81,8 +156,8 @@ export function BookingList({
                         <select
                             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:min-w-40"
                             id="ground-filter"
-                            onChange={(event) => setGroundId(event.currentTarget.value)}
-                            value={groundId}
+                            name="ground"
+                            defaultValue={selectedGroundId ?? ""}
                         >
                             <option value="">All grounds</option>
                             {grounds.map((ground) => (
@@ -103,25 +178,42 @@ export function BookingList({
                             autoComplete="off"
                             className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                             id="booking-search"
-                            onChange={(event) => setSearch(event.target.value)}
+                            name="search"
                             placeholder="Enter a name or booking ID"
                             type="search"
-                            value={search}
+                            defaultValue={search}
                         />
                     </div>
                     <div>
                         <label
                             className="mb-1.5 block text-sm font-medium text-slate-700"
-                            htmlFor="booking-date"
+                            htmlFor="booking-start-date"
                         >
-                            Booking date
+                            Start date
                         </label>
                         <input
                             className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                            id="booking-date"
-                            onChange={(event) => setBookingDate(event.target.value)}
+                            id="booking-start-date"
+                            max={endDate || undefined}
+                            name="startDate"
                             type="date"
-                            value={bookingDate}
+                            defaultValue={startDate}
+                        />
+                    </div>
+                    <div>
+                        <label
+                            className="mb-1.5 block text-sm font-medium text-slate-700"
+                            htmlFor="booking-end-date"
+                        >
+                            End date
+                        </label>
+                        <input
+                            className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                            id="booking-end-date"
+                            min={startDate || undefined}
+                            name="endDate"
+                            type="date"
+                            defaultValue={endDate}
                         />
                     </div>
                     <div>
@@ -134,42 +226,178 @@ export function BookingList({
                         <select
                             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:min-w-40"
                             id="payment-filter"
-                            onChange={(event) => {
-                                const value = event.currentTarget.value;
-                                if (value === "ALL" || value === "PAID" || value === "UNPAID") {
-                                    setPaymentFilter(value);
-                                }
-                            }}
-                            value={paymentFilter}
+                            name="payment"
+                            defaultValue={paymentFilter}
                         >
                             <option value="ALL">All statuses</option>
                             <option value="PAID">Paid</option>
                             <option value="UNPAID">Unpaid</option>
                         </select>
                     </div>
-                </section>
+                </form>
 
                 <p aria-live="polite" className="text-sm text-slate-500">
-                    Showing {filteredBookings.length} of {bookings.length}{" "}
-                    {bookings.length === 1 ? "booking" : "bookings"}
+                    Showing {firstBooking}-{lastBooking} of {totalBookings}{" "}
+                    {totalBookings === 1 ? "booking" : "bookings"}
+                    {isPending && <span className="ml-2">Updating...</span>}
                 </p>
 
-                {filteredBookings.length === 0 ? (
+                {bookings.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-                        {bookings.length === 0
+                        {totalBookings === 0
                             ? "There are no bookings yet."
                             : "No bookings match your selected filters."}
                     </div>
                 ) : (
                     <section aria-label="Bookings" className="space-y-4">
-                        {filteredBookings.map((booking) => (
+                        {bookings.map((booking) => (
                             <BookingCard booking={booking} key={booking.id} />
                         ))}
                     </section>
                 )}
+                <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+                    <form
+                        action="/staff"
+                        className="flex flex-wrap items-end gap-3"
+                        method="get"
+                        onChange={handleFilterChange}
+                        onSubmit={handleFormSubmit}
+                    >
+                        {search && <input name="search" type="hidden" value={search} />}
+                        {startDate && <input name="startDate" type="hidden" value={startDate} />}
+                        {endDate && <input name="endDate" type="hidden" value={endDate} />}
+                        {selectedGroundId !== null && (
+                            <input name="ground" type="hidden" value={selectedGroundId} />
+                        )}
+                        {paymentFilter !== "ALL" && (
+                            <input name="payment" type="hidden" value={paymentFilter} />
+                        )}
+                        <input name="page" type="hidden" value="1" />
+                        <div>
+                            <label
+                                className="mb-1 block text-xs font-medium text-slate-600"
+                                htmlFor="page-size"
+                            >
+                                Page size
+                            </label>
+                            <select
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                                defaultValue={pageSize}
+                                id="page-size"
+                                name="limit"
+                            >
+                                <option value="10">10 per page</option>
+                                <option value="25">25 per page</option>
+                                <option value="50">50 per page</option>
+                                <option value="100">100 per page</option>
+                            </select>
+                        </div>
+                    </form>
+
+                    {totalPages > 0 && (
+                        <nav
+                            aria-label="Booking pages"
+                            aria-busy={isPending}
+                            className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                            <span className="text-sm text-slate-600">
+                                Showing {firstBooking}-{lastBooking} of {totalBookings}
+                            </span>
+                            <div className="flex flex-wrap items-center justify-center gap-1">
+                                {page > 1 ? (
+                                    <button
+                                        aria-label="Go to previous page"
+                                        className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                        disabled={isPending}
+                                        onClick={() => goToPage(page - 1)}
+                                        type="button"
+                                    >
+                                        Previous
+                                    </button>
+                                ) : (
+                                    <span className="cursor-not-allowed rounded-lg px-3 py-2 text-sm text-slate-400">
+                                        Previous
+                                    </span>
+                                )}
+                                {visiblePages.map((pageNumber, index) =>
+                                    pageNumber === "ellipsis" ? (
+                                        <span
+                                            aria-hidden="true"
+                                            className="px-2 text-slate-400"
+                                            key={`ellipsis-${index}`}
+                                        >
+                                            …
+                                        </span>
+                                    ) : (
+                                        <button
+                                            aria-current={pageNumber === page ? "page" : undefined}
+                                            aria-label={`Go to page ${pageNumber}`}
+                                            className={`min-w-10 rounded-lg px-3 py-2 text-center text-sm font-medium ${
+                                                pageNumber === page
+                                                    ? "bg-indigo-600 text-white"
+                                                    : "text-slate-700 hover:bg-slate-100"
+                                            } disabled:cursor-not-allowed disabled:opacity-50`}
+                                            disabled={isPending || pageNumber === page}
+                                            onClick={() => goToPage(pageNumber)}
+                                            key={pageNumber}
+                                            type="button"
+                                        >
+                                            {pageNumber}
+                                        </button>
+                                    ),
+                                )}
+                                {page < totalPages ? (
+                                    <button
+                                        aria-label="Go to next page"
+                                        className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                        disabled={isPending}
+                                        onClick={() => goToPage(page + 1)}
+                                        type="button"
+                                    >
+                                        Next
+                                    </button>
+                                ) : (
+                                    <span className="cursor-not-allowed rounded-lg px-3 py-2 text-sm text-slate-400">
+                                        Next
+                                    </span>
+                                )}
+                            </div>
+                        </nav>
+                    )}
+                </div>
             </div>
         </main>
     );
+}
+
+function getVisiblePages(
+    currentPage: number,
+    totalPages: number,
+): Array<number | "ellipsis"> {
+    if (totalPages <= 7) {
+        return Array.from({ length: totalPages }, (_, index) => index + 1);
+    }
+
+    const pages = new Set([
+        1,
+        totalPages,
+        currentPage - 1,
+        currentPage,
+        currentPage + 1,
+    ]);
+    const sortedPages = [...pages]
+        .filter((pageNumber) => pageNumber > 0 && pageNumber <= totalPages)
+        .sort((left, right) => left - right);
+    const visiblePages: Array<number | "ellipsis"> = [];
+
+    sortedPages.forEach((pageNumber, index) => {
+        if (index > 0 && pageNumber - sortedPages[index - 1] > 1) {
+            visiblePages.push("ellipsis");
+        }
+        visiblePages.push(pageNumber);
+    });
+
+    return visiblePages;
 }
 
 function BookingCard({ booking }: { booking: Booking }) {
@@ -244,7 +472,7 @@ function BookingCard({ booking }: { booking: Booking }) {
                     </div>
                     <Link
                         className="col-span-2 justify-self-end text-sm font-semibold text-indigo-700 hover:text-indigo-900 hover:underline"
-                        href={`/staff/pending-booking/${booking.id}`}
+                        href={`/staff/booking/${booking.id}`}
                     >
                         View booking details
                     </Link>
