@@ -2,16 +2,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db";
-import { PAYMENTMODE } from "@/db/model/constants";
 import { bookings } from "@/db/model/booking.model";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { getCurrentUser } from "@/lib/auth/current-user";
-
-const createPaymentValidator = z.object({
-    amount: z.number().int().positive().max(1_000_000),
-    paymentMode: z.enum(PAYMENTMODE),
-    paymentDescription: z.string().trim().max(500),
-});
+import { createPaymentValidator } from "@/validators/payment.validator";
 
 const removePaymentValidator = z.object({
     paymentId: z.number().int().positive(),

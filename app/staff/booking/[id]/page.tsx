@@ -82,10 +82,10 @@ async function BookingDetails({
     const [additionalItems, paymentHistory] = await Promise.all([
         db
             .select({
-            id: sql<number>`rowid`,
-            name: additionalStuffs.name,
-            price: additionalStuffs.price,
-            quantity: additionalStuffs.quantity,
+                id: sql<number>`rowid`,
+                name: additionalStuffs.name,
+                price: additionalStuffs.price,
+                quantity: additionalStuffs.quantity,
             })
             .from(additionalStuffs)
             .where(eq(additionalStuffs.bookingId, bookingId))
@@ -226,6 +226,7 @@ async function BookingDetails({
                 <PaymentRecords
                     bookingId={booking.id}
                     amountPaid={totalAmountPaid}
+                    remainingAmount={totalAmountToPay}
                     isPaid={isPaid}
                     payments={paymentHistory}
                 />

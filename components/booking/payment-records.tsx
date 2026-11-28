@@ -1,7 +1,16 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+
+import { getApiError } from "@/components/admin/forms/admin-form-utils";
+import {
+    createPaymentFormValidator,
+    type CreatePaymentFormInput,
+    type CreatePaymentFormValues,
+} from "@/validators/payment.validator";
 
 type PaymentRecord = {
     id: number;
@@ -13,6 +22,7 @@ type PaymentRecord = {
 type PaymentRecordsProps = {
     bookingId: number;
     amountPaid: number;
+    remainingAmount: number;
     payments: PaymentRecord[];
     isPaid: boolean;
 };
@@ -23,71 +33,71 @@ const currencyFormatter = new Intl.NumberFormat("en-IN", {
     maximumFractionDigits: 0,
 });
 
-function getErrorMessage(result: unknown): string {
-    if (
-        typeof result === "object" &&
-        result !== null &&
-        "error" in result &&
-        typeof result.error === "string"
-    ) {
-        return result.error;
-    }
-
-    return "The request failed. Please try again.";
-}
-
 export function PaymentRecords({
     bookingId,
     amountPaid,
+    remainingAmount,
     payments,
     isPaid,
 }: PaymentRecordsProps) {
     const router = useRouter();
     const [isOpen, setIsOpen] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [error, setError] = useState("");
+    const [isRemoving, setIsRemoving] = useState(false);
+    const [requestError, setRequestError] = useState("");
+    const {
+        register,
+        handleSubmit,
+        reset,
+        clearErrors,
+        setError,
+        formState: { errors, isSubmitting },
+    } = useForm<CreatePaymentFormInput, unknown, CreatePaymentFormValues>({
+        resolver: zodResolver(createPaymentFormValidator),
+        defaultValues: {
+            amount: "",
+            paymentMode: "CASH",
+            paymentDescription: "",
+        },
+    });
 
-    async function addPayment(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        setError("");
-        setIsSubmitting(true);
+    async function addPayment(values: CreatePaymentFormValues) {
+        setRequestError("");
 
-        const form = event.currentTarget;
-        const formData = new FormData(form);
+        if (values.amount > remainingAmount) {
+            setError("amount", {
+                type: "validate",
+                message: `Overpayment: amount cannot exceed the remaining balance of ${currencyFormatter.format(remainingAmount)}.`,
+            });
+            return;
+        }
 
         try {
             const response = await fetch(`/api/booking/${bookingId}/payments`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    amount: Number(formData.get("amount")),
-                    paymentMode: formData.get("paymentMode"),
-                    paymentDescription: formData.get("paymentDescription"),
-                }),
+                body: JSON.stringify(values),
             });
             const result: unknown = await response.json();
 
             if (!response.ok) {
-                throw new Error(getErrorMessage(result));
+                throw new Error(getApiError(result));
             }
 
-            form.reset();
+            reset();
             setIsOpen(false);
             router.refresh();
         } catch (submitError) {
-            setError(
+            setRequestError(
                 submitError instanceof Error
                     ? submitError.message
                     : "Could not record the payment.",
             );
-        } finally {
-            setIsSubmitting(false);
         }
     }
 
     async function removePayment(paymentId: number) {
-        setError("");
-        setIsSubmitting(true);
+        setRequestError("");
+        setIsRemoving(true);
 
         try {
             const response = await fetch(`/api/booking/${bookingId}/payments`, {
@@ -98,18 +108,18 @@ export function PaymentRecords({
             const result: unknown = await response.json();
 
             if (!response.ok) {
-                throw new Error(getErrorMessage(result));
+                throw new Error(getApiError(result));
             }
 
             router.refresh();
         } catch (removeError) {
-            setError(
+            setRequestError(
                 removeError instanceof Error
                     ? removeError.message
                     : "Could not remove the payment.",
             );
         } finally {
-            setIsSubmitting(false);
+            setIsRemoving(false);
         }
     }
 
@@ -121,10 +131,11 @@ export function PaymentRecords({
                     aria-expanded={isOpen && !isPaid}
                     aria-label={isOpen && !isPaid ? "Close payment form" : "Record payment"}
                     className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
-                    disabled={isPaid || isSubmitting}
+                    disabled={isPaid || isSubmitting || isRemoving}
                     onClick={() => {
                         setIsOpen((open) => !open);
-                        setError("");
+                        setRequestError("");
+                        clearErrors();
                     }}
                     title="Record payment"
                     type="button"
@@ -150,34 +161,44 @@ export function PaymentRecords({
                 </p>
             </div>
 
-            {error ? (
+            {requestError ? (
                 <p className="mx-6 mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-                    {error}
+                    {requestError}
                 </p>
             ) : null}
 
             {isOpen && !isPaid ? (
-                <form className="m-6 space-y-4 rounded-xl bg-slate-50 p-4" onSubmit={addPayment}>
+                <form
+                    className="m-6 space-y-4 rounded-xl bg-slate-50 p-4"
+                    noValidate
+                    onSubmit={handleSubmit(addPayment)}
+                >
                     <div className="grid gap-4 sm:grid-cols-2">
                         <label className="text-sm font-medium text-slate-700">
                             Amount paid (₹)
                             <input
                                 autoComplete="off"
+                                aria-describedby={errors.amount ? "payment-amount-error" : undefined}
+                                aria-invalid={Boolean(errors.amount)}
                                 className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                                max={1_000_000}
+                                max={Math.min(remainingAmount, 1_000_000)}
                                 min={1}
-                                name="amount"
                                 required
                                 step={1}
                                 type="number"
+                                {...register("amount")}
                             />
+                            {errors.amount ? (
+                                <span className="mt-1 block text-xs text-red-700" id="payment-amount-error">
+                                    {errors.amount.message}
+                                </span>
+                            ) : null}
                         </label>
                         <label className="text-sm font-medium text-slate-700">
                             Payment mode
                             <select
                                 className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                                defaultValue="CASH"
-                                name="paymentMode"
+                                {...register("paymentMode")}
                             >
                                 <option value="CASH">Cash</option>
                                 <option value="UPI">UPI</option>
@@ -186,15 +207,29 @@ export function PaymentRecords({
                         <label className="text-sm font-medium text-slate-700 sm:col-span-2">
                             Description (optional)
                             <input
+                                aria-describedby={
+                                    errors.paymentDescription
+                                        ? "payment-description-error"
+                                        : undefined
+                                }
+                                aria-invalid={Boolean(errors.paymentDescription)}
                                 className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                                 maxLength={500}
-                                name="paymentDescription"
+                                {...register("paymentDescription")}
                             />
+                            {errors.paymentDescription ? (
+                                <span
+                                    className="mt-1 block text-xs text-red-700"
+                                    id="payment-description-error"
+                                >
+                                    {errors.paymentDescription.message}
+                                </span>
+                            ) : null}
                         </label>
                     </div>
                     <button
                         className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-                        disabled={isSubmitting}
+                        disabled={isSubmitting || isRemoving}
                         type="submit"
                     >
                         {isSubmitting ? "Saving payment..." : "Add payment"}
@@ -224,7 +259,7 @@ export function PaymentRecords({
                             <button
                                 aria-label="Remove payment"
                                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                                disabled={isPaid || isSubmitting}
+                                disabled={isPaid || isSubmitting || isRemoving}
                                 onClick={() => void removePayment(payment.id)}
                                 title="Remove payment"
                                 type="button"
