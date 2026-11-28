@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useState } from "react";
 
 const Navbar = ({ children }: { children?: ReactNode }) => {
-    const router = useRouter();
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [error, setError] = useState("");
@@ -18,14 +16,14 @@ const Navbar = ({ children }: { children?: ReactNode }) => {
         try {
             const response = await fetch("/api/auth/logout", {
                 method: "POST",
+                signal: AbortSignal.timeout(10_000),
             });
 
             if (!response.ok) {
                 throw new Error("Could not log out. Please try again.");
             }
 
-            router.replace("/");
-            router.refresh();
+            window.location.replace("/");
         } catch (logoutError) {
             setError(
                 logoutError instanceof DOMException && logoutError.name === "TimeoutError"
