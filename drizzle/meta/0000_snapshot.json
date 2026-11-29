@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a760c0d2-e7b6-4511-bc19-a555ec8dc7ce",
+  "id": "9e6628d4-3dfa-461c-8b5a-484365374e72",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "stuff_purchase": {
@@ -48,7 +48,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -135,6 +135,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "total_amount_paid": {
+          "name": "total_amount_paid",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": 0
         },
         "payment_status": {
           "name": "payment_status",
@@ -229,6 +237,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "turf_id": {
+          "name": "turf_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -240,7 +255,21 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "users_turf_id_tuf_id_fk": {
+          "name": "users_turf_id_tuf_id_fk",
+          "tableFrom": "users",
+          "tableTo": "tuf",
+          "columnsFrom": [
+            "turf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -255,6 +284,14 @@
           "notNull": true,
           "autoincrement": false
         },
+        "amount": {
+          "name": "amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
         "paymentMode": {
           "name": "paymentMode",
           "type": "text",
@@ -268,6 +305,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "accountant_review_status": {
+          "name": "accountant_review_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'PENDING_REVIEW'"
         }
       },
       "indexes": {},
@@ -282,7 +327,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

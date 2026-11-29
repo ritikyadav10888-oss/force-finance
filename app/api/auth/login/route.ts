@@ -23,7 +23,13 @@ export async function POST(request: Request) {
         const { username, password } = validation.data;
 
         const user = await db
-            .select()
+            .select({
+                id: users.id,
+                username: users.username,
+                password: users.password,
+                role: users.role,
+                turfId: users.turfId,
+            })
             .from(users)
             .where(eq(users.username, username))
             .get();
@@ -47,10 +53,19 @@ export async function POST(request: Request) {
             );
         }
 
-        await createSession(user.id, user.role);
+        if (user.role === "STAFF" && user.turfId === null) {
+            return NextResponse.json(
+                { error: "No turf is assigned to this staff account. Contact an administrator." },
+                { status: 403 },
+            );
+        }
+
+        const sessionTurfId = user.role === "STAFF" ? user.turfId : null;
+        await createSession(user.id, user.role, sessionTurfId);
 
         return NextResponse.json({
-            role: user.role
+            role: user.role,
+            turfId: sessionTurfId,
         }, {
             status: 203
         }

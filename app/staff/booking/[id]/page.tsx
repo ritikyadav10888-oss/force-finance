@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -7,6 +7,7 @@ import {
     AdditionalItemForm,
     RemoveAdditionalItemButton,
 } from "@/components/booking/additional-item-form";
+import { DeleteBookingButton } from "@/components/booking/delete-booking-button";
 import { PaymentRecords } from "@/components/booking/payment-records";
 import { db } from "@/db";
 import { additionalStuffs } from "@/db/model/additionalStuff.model";
@@ -40,7 +41,11 @@ async function BookingDetails({
 }: {
     params: Promise<{ id: string }>;
 }) {
-    await getCurrentUserForRole("STAFF");
+    const user = await getCurrentUserForRole("STAFF");
+
+    if (user.turfId === null) {
+        notFound();
+    }
 
     const { id } = await params;
     const bookingId = Number(id);
@@ -72,7 +77,12 @@ async function BookingDetails({
         .leftJoin(turf, eq(bookings.turfId, turf.id))
         .leftJoin(turfPlatform, eq(bookings.turfPlatformId, turfPlatform.id))
         .leftJoin(users, eq(bookings.userId, users.id))
-        .where(eq(bookings.id, bookingId))
+        .where(
+            and(
+                eq(bookings.id, bookingId),
+                eq(bookings.turfId, user.turfId),
+            ),
+        )
         .get();
 
     if (!booking) {
@@ -130,15 +140,18 @@ async function BookingDetails({
                             Booking details
                         </h1>
                     </div>
-                    <span
-                        className={
-                            isPaid
-                                ? "w-fit rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700"
-                                : "w-fit rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800"
-                        }
-                    >
-                        {isPaid ? "PAID" : "PENDING"}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <span
+                            className={
+                                isPaid
+                                    ? "w-fit rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700"
+                                    : "w-fit rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800"
+                            }
+                        >
+                            {isPaid ? "PAID" : "PENDING"}
+                        </span>
+                        <DeleteBookingButton bookingId={booking.id} disabled={isPaid} />
+                    </div>
                 </header>
 
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -188,10 +201,7 @@ async function BookingDetails({
                 </section>
 
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-                        <h2 className="text-lg font-bold text-slate-900">Additional items</h2>
-                        <AdditionalItemForm bookingId={booking.id} isPaid={isPaid} />
-                    </div>
+                    <AdditionalItemForm bookingId={booking.id} isPaid={isPaid} />
                     {additionalItems.length === 0 ? (
                         <p className="px-6 py-6 text-sm text-slate-500">No additional items purchased.</p>
                     ) : (

@@ -37,6 +37,7 @@ export function CreateBookingForm() {
         handleSubmit,
         reset,
         resetField,
+        setValue,
         formState: { isSubmitting },
     } = useForm<CreateBookingFormInput, unknown, CreateBookingFormValues>({
         resolver: zodResolver(createBookingValidator),
@@ -124,6 +125,9 @@ export function CreateBookingForm() {
 
                 setTurfs(loadedTurfs);
                 setGrounds(loadedGrounds);
+                if (loadedTurfs.length === 1 && loadedTurfs[0]) {
+                    setValue("turfId", String(loadedTurfs[0].id));
+                }
             } catch (error) {
                 if (!controller.signal.aborted) {
                     setRequestError(error instanceof Error ? error.message : "Could not load booking options.");
@@ -137,7 +141,7 @@ export function CreateBookingForm() {
 
         void loadOptions();
         return () => controller.abort();
-    }, []);
+    }, [setValue]);
 
     async function onSubmit(values: CreateBookingFormValues) {
         setRequestError("");

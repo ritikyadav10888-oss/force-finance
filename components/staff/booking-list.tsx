@@ -19,6 +19,12 @@ type Ground = {
     name: string;
 };
 
+type ManagedTurf = {
+    name: string;
+    address: string | null | undefined;
+    groundCount: number;
+};
+
 export type PaymentFilter = "ALL" | "PAID" | "UNPAID";
 
 const currencyFormatter = new Intl.NumberFormat("en-IN", {
@@ -29,6 +35,7 @@ const currencyFormatter = new Intl.NumberFormat("en-IN", {
 
 export function BookingList({
     bookings,
+    managedTurf,
     grounds,
     search,
     startDate,
@@ -41,6 +48,7 @@ export function BookingList({
     totalPages,
 }: {
     bookings: Booking[];
+    managedTurf: ManagedTurf;
     grounds: Ground[];
     search: string;
     startDate: string;
@@ -135,6 +143,35 @@ export function BookingList({
                         Search bookings and review their payment status.
                     </p>
                 </header>
+
+                <section
+                    aria-labelledby="managed-turf-heading"
+                    className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm sm:p-6"
+                >
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600">
+                                Your managed turf
+                            </p>
+                            <h2
+                                className="mt-2 text-xl font-bold text-slate-900"
+                                id="managed-turf-heading"
+                            >
+                                {managedTurf.name}
+                            </h2>
+                            <p className="mt-1 text-sm text-slate-600">
+                                {managedTurf.address || "No address has been added for this turf."}
+                            </p>
+                        </div>
+                        <span className="rounded-full bg-indigo-50 px-3 py-1.5 text-sm font-semibold text-indigo-700">
+                            {managedTurf.groundCount}{" "}
+                            {managedTurf.groundCount === 1 ? "ground" : "grounds"}
+                        </span>
+                    </div>
+                    <p className="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-500">
+                        This dashboard shows bookings and grounds for your assigned turf.
+                    </p>
+                </section>
 
                 <form
                     action="/staff"

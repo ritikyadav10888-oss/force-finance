@@ -29,14 +29,23 @@ async function authorizeStaff() {
 }
 
 export async function GET() {
-    const { response } = await authorizeStaff();
+    const { user, response } = await authorizeStaff();
 
     if (response) {
         return response;
     }
 
+    if (!user || user.turfId === null) {
+        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
+    }
+    const turfId = user.turfId;
+
     const [turfs, grounds] = await Promise.all([
-        db.select({ id: turf.id, name: turf.name }).from(turf).all(),
+        db
+            .select({ id: turf.id, name: turf.name })
+            .from(turf)
+            .where(eq(turf.id, turfId))
+            .all(),
         db
             .select({
                 id: turfPlatform.id,
@@ -44,6 +53,7 @@ export async function GET() {
                 turfId: turfPlatform.turfId,
             })
             .from(turfPlatform)
+            .where(eq(turfPlatform.turfId, turfId))
             .all(),
     ]);
 
@@ -56,6 +66,11 @@ export async function POST(request: Request) {
     if (response || !user) {
         return response;
     }
+
+    if (user.turfId === null) {
+        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
+    }
+    const turfId = user.turfId;
 
     let body: unknown;
 
@@ -75,13 +90,17 @@ export async function POST(request: Request) {
         return Response.json({ error: "Check the booking details and try again." }, { status: 400 });
     }
 
+    if (validation.data.turfId !== turfId) {
+        return Response.json({ error: "You can only create bookings for your assigned turf." }, { status: 403 });
+    }
+
     const selectedGround = await db
         .select({ id: turfPlatform.id })
         .from(turfPlatform)
         .where(
             and(
                 eq(turfPlatform.id, validation.data.turfPlatformId),
-                eq(turfPlatform.turfId, validation.data.turfId),
+                eq(turfPlatform.turfId, turfId),
             ),
         )
         .get();
@@ -94,7 +113,7 @@ export async function POST(request: Request) {
         const [booking] = await db
             .insert(bookings)
             .values({
-                turfId: validation.data.turfId,
+                turfId,
                 turfPlatformId: validation.data.turfPlatformId,
                 duration: `${validation.data.duration} hours`,
                 date: validation.data.date,

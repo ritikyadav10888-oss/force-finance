@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 
-import { RoleDashboard } from "@/components/role-dashboard";
+import { AccountantPaymentDashboard } from "@/components/accountant/payment-dashboard";
 
 export default function AccountantPage() {
     return (
         <Suspense fallback={<DashboardLoading />}>
-            <RoleDashboard role="ACCOUNTANT" />
+            <AccountantPaymentDashboard />
         </Suspense>
     );
 }

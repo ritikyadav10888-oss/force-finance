@@ -22,7 +22,11 @@ async function authorizeStaff() {
         return Response.json({ error: "Staff access required." }, { status: 403 });
     }
 
-    return null;
+    if (user.turfId === null) {
+        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
+    }
+
+    return user;
 }
 
 async function readJson(request: Request): Promise<unknown | Response> {
@@ -49,11 +53,15 @@ export async function POST(
     request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
-    const authorizationError = await authorizeStaff();
+    const user = await authorizeStaff();
 
-    if (authorizationError) {
-        return authorizationError;
+    if (user instanceof Response) {
+        return user;
     }
+    if (user.turfId === null) {
+        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
+    }
+    const turfId = user.turfId;
 
     const bookingId = parseBookingId((await params).id);
 
@@ -85,7 +93,12 @@ export async function POST(
                     totalAmountPaid: bookings.totalAmountPaid,
                 })
                 .from(bookings)
-                .where(eq(bookings.id, bookingId))
+                .where(
+                    and(
+                        eq(bookings.id, bookingId),
+                        eq(bookings.turfId, turfId),
+                    ),
+                )
                 .get();
 
             if (!booking) {
@@ -118,7 +131,12 @@ export async function POST(
                     totalAmountPaid: updatedAmountPaid,
                     paymentStatus: updatedAmountPaid >= booking.total ? "PAID" : "PENDING",
                 })
-                .where(eq(bookings.id, bookingId))
+                .where(
+                    and(
+                        eq(bookings.id, bookingId),
+                        eq(bookings.turfId, turfId),
+                    ),
+                )
                 .run();
 
             return "created" as const;
@@ -153,11 +171,15 @@ export async function DELETE(
     request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
-    const authorizationError = await authorizeStaff();
+    const user = await authorizeStaff();
 
-    if (authorizationError) {
-        return authorizationError;
+    if (user instanceof Response) {
+        return user;
     }
+    if (user.turfId === null) {
+        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
+    }
+    const turfId = user.turfId;
 
     const bookingId = parseBookingId((await params).id);
 
@@ -185,7 +207,12 @@ export async function DELETE(
                     totalAmountPaid: bookings.totalAmountPaid,
                 })
                 .from(bookings)
-                .where(eq(bookings.id, bookingId))
+                .where(
+                    and(
+                        eq(bookings.id, bookingId),
+                        eq(bookings.turfId, turfId),
+                    ),
+                )
                 .get();
 
             if (!booking) {
@@ -232,7 +259,12 @@ export async function DELETE(
                     totalAmountPaid: updatedAmountPaid,
                     paymentStatus: updatedAmountPaid >= booking.total ? "PAID" : "PENDING",
                 })
-                .where(eq(bookings.id, bookingId))
+                .where(
+                    and(
+                        eq(bookings.id, bookingId),
+                        eq(bookings.turfId, turfId),
+                    ),
+                )
                 .run();
 
             return "deleted" as const;

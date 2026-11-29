@@ -7,5 +7,5 @@ import {
 export const turf = sqliteTable("tuf", {
     id: integer("id").primaryKey({ autoIncrement: true }),
     name: text("name").unique(),
-    address: text("address")
+    address: text("address"),
 });

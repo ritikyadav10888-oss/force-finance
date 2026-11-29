@@ -13,10 +13,15 @@ const key = new TextEncoder().encode(secret);
 
 const COOKIE_NAME = "session";
 
-export async function createSession(userId: number, role: (typeof USER_ROLES)[number]) {
+export async function createSession(
+    userId: number,
+    role: (typeof USER_ROLES)[number],
+    turfId: number | null,
+) {
     const token = await new SignJWT({
         sub: String(userId),
-        role
+        role,
+        turfId,
     })
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt()
@@ -44,9 +49,20 @@ export async function getSession() {
     try {
         const { payload } = await jwtVerify(token, key);
 
-        if (!payload.sub) return null;
+        if (!payload.sub || !/^[1-9]\d*$/.test(payload.sub)) return null;
+        const turfId = payload.turfId;
+
+        if (
+            turfId !== undefined
+            && turfId !== null
+            && (typeof turfId !== "number" || !Number.isSafeInteger(turfId) || turfId < 1)
+        ) {
+            return null;
+        }
+
         return {
             userId: Number(payload.sub),
+            turfId: typeof turfId === "number" ? turfId : null,
         };
     } catch {
         return null;

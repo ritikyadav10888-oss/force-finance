@@ -6,4 +6,27 @@ export const createUserValidator = z.object({
     role: z.enum(["STAFF", "ACCOUNTANT"]),
 });
 
-export type CreateUserFormValues = z.infer<typeof createUserValidator>;
+const turfId = z
+    .union([
+        z.literal(""),
+        z.string()
+            .regex(/^\d+$/, "Select a valid turf.")
+            .transform(Number),
+        z.number().int().positive(),
+    ])
+    .nullable()
+    .optional()
+    .transform((value) => value === "" || value == null ? null : value);
+
+export const createAdminUserValidator = createUserValidator
+    .extend({ turfId })
+    .refine(
+        ({ role, turfId }) => role === "STAFF" ? turfId !== null : turfId === null,
+        {
+            message: "Select a turf for staff users. Accountants cannot manage turfs.",
+            path: ["turfId"],
+        },
+    );
+
+export type CreateUserFormInput = z.input<typeof createAdminUserValidator>;
+export type CreateUserFormValues = z.infer<typeof createAdminUserValidator>;

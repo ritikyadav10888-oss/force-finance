@@ -138,30 +138,33 @@ export function AdditionalItemForm({ bookingId, isPaid }: AdditionalItemFormProp
     }
 
     return (
-        <div>
-            <button
-                aria-expanded={isOpen && !isPaid}
-                aria-label={isOpen && !isPaid ? "Close add item form" : "Add item to booking"}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={isPaid || isSubmitting}
-                onClick={() => {
-                    setIsOpen((open) => !open);
-                    setError("");
-                    setMessage("");
-                }}
-                title="Add item"
-                type="button"
-            >
-                {isOpen && !isPaid ? (
-                    <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-                        <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                    </svg>
-                ) : (
-                    <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-                        <path d="M12 5v14m-7-7h14" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                    </svg>
-                )}
-            </button>
+        <div className="border-b border-slate-100 px-6 py-5">
+            <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold text-slate-900">Additional items</h2>
+                <button
+                    aria-expanded={isOpen && !isPaid}
+                    aria-label={isOpen && !isPaid ? "Close add item form" : "Add item to booking"}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={isPaid || isSubmitting}
+                    onClick={() => {
+                        setIsOpen((open) => !open);
+                        setError("");
+                        setMessage("");
+                    }}
+                    title="Add item"
+                    type="button"
+                >
+                    {isOpen && !isPaid ? (
+                        <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+                            <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
+                        </svg>
+                    ) : (
+                        <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+                            <path d="M12 5v14m-7-7h14" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
+                        </svg>
+                    )}
+                </button>
+            </div>
 
             {message ? (
                 <p className="mt-3 text-sm text-emerald-700" role="status">{message}</p>

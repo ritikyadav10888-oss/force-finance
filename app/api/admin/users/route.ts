@@ -1,8 +1,13 @@
+import { eq } from "drizzle-orm";
+
 import { db } from "@/db";
 import { users } from "@/db/model/user.model";
+import { turf } from "@/db/model/turf.model";
 import { authorizeAdminApi } from "@/lib/auth/admin-api";
 import { hashPassword } from "@/lib/auth/password";
-import { createUserValidator } from "@/validators/admin/create-user.validator";
+import { createAdminUserValidator } from "@/validators/admin/create-user.validator";
+
+class TurfUnavailableError extends Error {}
 
 function isUniqueConstraintError(error: unknown): boolean {
     return (
@@ -32,11 +37,11 @@ export async function POST(request: Request) {
         throw error;
     }
 
-    const validation = createUserValidator.safeParse(body);
+    const validation = createAdminUserValidator.safeParse(body);
 
     if (!validation.success) {
         return Response.json(
-            { error: "Enter a username, a password of at least 8 characters, and a valid role." },
+            { error: "Enter a username, a password of at least 8 characters, a valid role, and select an available turf for staff users." },
             { status: 400 },
         );
     }
@@ -50,26 +55,51 @@ export async function POST(request: Request) {
 
     try {
         const hashedPassword = await hashPassword(validation.data.password);
-        const [createdUser] = await db
-            .insert(users)
-            .values({
-                username: validation.data.username,
-                password: hashedPassword,
-                role: validation.data.role,
-            })
-            .returning({
-                id: users.id,
-                username: users.username,
-                role: users.role,
-                createdAt: users.createdAt,
-            });
+        const createdUser = db.transaction((transaction) => {
+            if (validation.data.turfId !== null) {
+                const selectedTurf = transaction
+                    .select({ id: turf.id })
+                    .from(turf)
+                    .where(eq(turf.id, validation.data.turfId))
+                    .get();
 
-        if (!createdUser) {
-            throw new Error("User insert returned no row.");
-        }
+                if (!selectedTurf) {
+                    throw new TurfUnavailableError();
+                }
+            }
+
+            const [user] = transaction
+                .insert(users)
+                .values({
+                    username: validation.data.username,
+                    password: hashedPassword,
+                    role: validation.data.role,
+                    turfId: validation.data.turfId,
+                })
+                .returning({
+                    id: users.id,
+                    username: users.username,
+                    role: users.role,
+                    createdAt: users.createdAt,
+                })
+                .all();
+
+            if (!user) {
+                throw new Error("User insert returned no row.");
+            }
+
+            return user;
+        });
 
         return Response.json({ user: createdUser }, { status: 201 });
     } catch (error) {
+        if (error instanceof TurfUnavailableError) {
+            return Response.json(
+                { error: "That turf is no longer available. Refresh and try again." },
+                { status: 409 },
+            );
+        }
+
         if (isUniqueConstraintError(error)) {
             return Response.json({ error: "Username is already taken." }, { status: 409 });
         }

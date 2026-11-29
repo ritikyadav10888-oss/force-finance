@@ -26,6 +26,11 @@ export async function POST(
         return Response.json({ error: "Staff access required." }, { status: 403 });
     }
 
+    if (user.turfId === null) {
+        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
+    }
+    const turfId = user.turfId;
+
     const { id } = await params;
     const bookingId = Number(id);
 
@@ -70,7 +75,12 @@ export async function POST(
                     totalAmountPaid: bookings.totalAmountPaid,
                 })
                 .from(bookings)
-                .where(eq(bookings.id, bookingId))
+                .where(
+                    and(
+                        eq(bookings.id, bookingId),
+                        eq(bookings.turfId, turfId),
+                    ),
+                )
                 .get();
 
             if (!booking) {
@@ -93,7 +103,12 @@ export async function POST(
                     total: updatedTotal,
                     paymentStatus: (booking.totalAmountPaid ?? 0) >= updatedTotal ? "PAID" : "PENDING",
                 })
-                .where(eq(bookings.id, bookingId))
+                .where(
+                    and(
+                        eq(bookings.id, bookingId),
+                        eq(bookings.turfId, turfId),
+                    ),
+                )
                 .run();
 
             return "added" as const;
@@ -135,6 +150,11 @@ export async function DELETE(
         return Response.json({ error: "Staff access required." }, { status: 403 });
     }
 
+    if (user.turfId === null) {
+        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
+    }
+    const turfId = user.turfId;
+
     const { id } = await params;
     const bookingId = Number(id);
 
@@ -168,7 +188,12 @@ export async function DELETE(
                     totalAmountPaid: bookings.totalAmountPaid,
                 })
                 .from(bookings)
-                .where(eq(bookings.id, bookingId))
+                .where(
+                    and(
+                        eq(bookings.id, bookingId),
+                        eq(bookings.turfId, turfId),
+                    ),
+                )
                 .get();
 
             if (!booking) {
@@ -215,7 +240,12 @@ export async function DELETE(
                     paymentStatus:
                         (booking.totalAmountPaid ?? 0) >= updatedTotal ? "PAID" : "PENDING",
                 })
-                .where(eq(bookings.id, bookingId))
+                .where(
+                    and(
+                        eq(bookings.id, bookingId),
+                        eq(bookings.turfId, turfId),
+                    ),
+                )
                 .run();
 
             return "removed" as const;

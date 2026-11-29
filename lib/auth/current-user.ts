@@ -34,7 +34,7 @@ export async function getCurrentUser() {
         .where(eq(users.id, session.userId))
         .get();
 
-    return user ?? null;
+    return user ? { ...user, turfId: session.turfId } : null;
 }
 
 export async function getCurrentUserForRole(requiredRole: UserRole) {

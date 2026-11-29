@@ -4,6 +4,7 @@ import {
     text,
 } from "drizzle-orm/sqlite-core";
 import { USER_ROLES } from "./constants";
+import { turf } from "./turf.model";
 
 export const users = sqliteTable("users", {
     id: integer("id").primaryKey({ autoIncrement: true }),
@@ -19,4 +20,6 @@ export const users = sqliteTable("users", {
     createdAt: integer("createdAt", {
         mode: "timestamp",
     }).notNull().$defaultFn(() => new Date()),
+
+    turfId: integer("turf_id").references(() => turf.id, { onDelete: "set null" }),
 });

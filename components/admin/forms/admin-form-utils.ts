@@ -10,7 +10,7 @@ export function getApiError(value: unknown): string {
 
 export async function postAdminForm(
     url: string,
-    body: Record<string, string>,
+    body: Record<string, unknown>,
 ): Promise<unknown> {
     const response = await fetch(url, {
         method: "POST",

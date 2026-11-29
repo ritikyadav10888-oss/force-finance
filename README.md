@@ -48,7 +48,7 @@ Press Enter at the role prompt to use `STAFF`. Accepted roles are `ADMIN`, `STAF
 
 ## Admin turf management
 
-Sign in as an `ADMIN` user to open `/admin`. The page lists all turfs and their assigned platforms, lets admins create turfs and platforms, and allows assigning each unassigned platform to one turf. Platforms already assigned to a turf are no longer available for reassignment.
+Sign in as an `ADMIN` user to open `/admin`. The page lists all turfs and their assigned platforms, lets admins create turfs and platforms, and allows assigning each unassigned platform to one turf. Platforms already assigned to a turf are no longer available for reassignment. When creating a staff user from `/admin/create-user`, admins must assign an unassigned turf as that user's managed turf. Staff login tokens include that turf ID, and staff booking lists, booking details, ground options, and booking actions are restricted to it. Staff accounts must sign in again to refresh an existing session after turf assignment.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

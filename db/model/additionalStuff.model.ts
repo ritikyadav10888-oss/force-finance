@@ -9,7 +9,7 @@ import { bookings } from "./booking.model";
 export const additionalStuffs = sqliteTable("stuff_purchase", {
     bookingId: integer("booking_id")
         .notNull()
-        .references(() => bookings.id),
+        .references(() => bookings.id, { onDelete: "cascade" }),
 
     name: text("name").notNull(),
     price: integer("price").notNull(),

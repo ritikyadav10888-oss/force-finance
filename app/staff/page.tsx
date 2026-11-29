@@ -17,6 +17,7 @@ import { BookingList, type PaymentFilter } from "@/components/staff/booking-list
 import { db } from "@/db";
 import { bookings } from "@/db/model/booking.model";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
+import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { getCurrentUserForRole } from "@/lib/auth/current-user";
 
@@ -68,7 +69,11 @@ async function StaffPageContent({
 }: {
     searchParams: Promise<StaffSearchParams>;
 }) {
-    await getCurrentUserForRole("STAFF");
+    const user = await getCurrentUserForRole("STAFF");
+
+    if (user.turfId === null) {
+        return <MissingTurfAssignment />;
+    }
 
     const params = await searchParams;
     const search = getSingleParam(params.search).trim();
@@ -98,6 +103,7 @@ async function StaffPageContent({
     if (selectedGroundId !== null) {
         filters.push(eq(bookings.turfPlatformId, selectedGroundId));
     }
+    filters.push(eq(bookings.turfId, user.turfId));
 
     const paidAmount = sql<number>`coalesce(sum(${paymentRecords.amount}), 0)`;
     const paymentCondition =
@@ -116,9 +122,18 @@ async function StaffPageContent({
         .having(paymentCondition)
         .as("matching_bookings");
 
-    const [bookingCount, grounds] = await Promise.all([
+    const [bookingCount, managedTurf, grounds] = await Promise.all([
         db.select({ value: count() }).from(matchingBookingIds).get(),
-        db.select({ id: turfPlatform.id, name: turfPlatform.name }).from(turfPlatform).all(),
+        db
+            .select({ name: turf.name, address: turf.address })
+            .from(turf)
+            .where(eq(turf.id, user.turfId))
+            .get(),
+        db
+            .select({ id: turfPlatform.id, name: turfPlatform.name })
+            .from(turfPlatform)
+            .where(eq(turfPlatform.turfId, user.turfId))
+            .all(),
     ]);
 
     const totalBookings = bookingCount?.value ?? 0;
@@ -148,6 +163,11 @@ async function StaffPageContent({
     return (
         <BookingList
             bookings={paginatedBookings}
+            managedTurf={{
+                name: managedTurf?.name ?? `Turf ${user.turfId}`,
+                address: managedTurf?.address,
+                groundCount: grounds.length,
+            }}
             startDate={startDate}
             endDate={endDate}
             grounds={grounds}
@@ -159,6 +179,19 @@ async function StaffPageContent({
             totalBookings={totalBookings}
             totalPages={totalPages}
         />
+    );
+}
+
+function MissingTurfAssignment() {
+    return (
+        <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
+            <section className="mx-auto max-w-3xl rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">
+                <h1 className="text-xl font-bold text-slate-900">Turf assignment required</h1>
+                <p className="mt-2 text-sm text-slate-600">
+                    Sign out and back in after an administrator assigns your turf.
+                </p>
+            </section>
+        </main>
     );
 }
 

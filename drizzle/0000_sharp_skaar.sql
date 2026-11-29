@@ -3,7 +3,7 @@ CREATE TABLE `stuff_purchase` (
 	`name` text NOT NULL,
 	`price` integer NOT NULL,
 	`quantity` integer NOT NULL,
-	FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE no action
+	FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE TABLE `bookings` (
@@ -18,6 +18,7 @@ CREATE TABLE `bookings` (
 	`contact_number` text NOT NULL,
 	`ground_price` integer NOT NULL,
 	`total` integer NOT NULL,
+	`total_amount_paid` integer DEFAULT 0,
 	`payment_status` text DEFAULT 'PENDING',
 	FOREIGN KEY (`turf_id`) REFERENCES `tuf`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`turf_platform_id`) REFERENCES `tufPlatform`(`id`) ON UPDATE no action ON DELETE no action,
@@ -29,15 +30,19 @@ CREATE TABLE `users` (
 	`name` text NOT NULL,
 	`password` text NOT NULL,
 	`role` text DEFAULT 'STAFF' NOT NULL,
-	`createdAt` integer NOT NULL
+	`createdAt` integer NOT NULL,
+	`turf_id` integer,
+	FOREIGN KEY (`turf_id`) REFERENCES `tuf`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `users_name_unique` ON `users` (`name`);--> statement-breakpoint
 CREATE TABLE `paymentRecords` (
 	`booking_id` integer NOT NULL,
+	`amount` integer DEFAULT 0 NOT NULL,
 	`paymentMode` text NOT NULL,
 	`payment_description` text,
-	FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE no action
+	`accountant_review_status` text DEFAULT 'PENDING_REVIEW' NOT NULL,
+	FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE TABLE `tufPlatform` (
