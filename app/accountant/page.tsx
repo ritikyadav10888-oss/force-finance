@@ -2,10 +2,14 @@ import { Suspense } from "react";
 
 import { AccountantPaymentDashboard } from "@/components/accountant/payment-dashboard";
 
-export default function AccountantPage() {
+export default function AccountantPage({
+    searchParams,
+}: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
     return (
         <Suspense fallback={<DashboardLoading />}>
-            <AccountantPaymentDashboard />
+            <AccountantPaymentDashboard searchParams={searchParams} />
         </Suspense>
     );
 }

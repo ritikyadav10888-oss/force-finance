@@ -1,10 +1,12 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
+import Link from "next/link";
 
 import { db } from "@/db";
 import { bookings } from "@/db/model/booking.model";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { turf } from "@/db/model/turf.model";
 import { getCurrentUserForRole } from "@/lib/auth/current-user";
+import { AccountantBookingFilters } from "@/components/accountant/accountant-booking-filters";
 import {
     PaymentReviewAction,
     PaymentReviewCheckbox,
@@ -29,18 +31,109 @@ type AccountantBooking = {
     }[];
 };
 
+type DashboardSearchParams = {
+    [key: string]: string | string[] | undefined;
+};
+
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
+const DEFAULT_PAGE_SIZE = 10;
+
 const currencyFormatter = new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
     maximumFractionDigits: 0,
 });
 
-export async function AccountantPaymentDashboard() {
-    const user = await getCurrentUserForRole("ACCOUNTANT");
+function getSingleParam(value: string | string[] | undefined): string {
+    return typeof value === "string" ? value : "";
+}
 
-    const rows = db
+function parsePositiveInteger(value: string): number | null {
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function parseDate(value: string): string {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return "";
+    }
+
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year
+        && date.getUTCMonth() === month - 1
+        && date.getUTCDate() === day
+        ? value
+        : "";
+}
+
+function parsePageSize(value: string): number {
+    const parsed = Number(value);
+    return PAGE_SIZE_OPTIONS.includes(parsed as (typeof PAGE_SIZE_OPTIONS)[number])
+        ? parsed
+        : DEFAULT_PAGE_SIZE;
+}
+
+function getVisiblePages(currentPage: number, totalPages: number): Array<number | "ellipsis"> {
+    if (totalPages <= 7) {
+        return Array.from({ length: totalPages }, (_, index) => index + 1);
+    }
+
+    const pages = new Set([1, totalPages, currentPage - 1, currentPage, currentPage + 1]);
+    const sortedPages = [...pages]
+        .filter((page) => page > 0 && page <= totalPages)
+        .sort((left, right) => left - right);
+    const visiblePages: Array<number | "ellipsis"> = [];
+
+    sortedPages.forEach((page, index) => {
+        if (index > 0 && page - sortedPages[index - 1] > 1) {
+            visiblePages.push("ellipsis");
+        }
+        visiblePages.push(page);
+    });
+
+    return visiblePages;
+}
+
+export async function AccountantPaymentDashboard({
+    searchParams,
+}: {
+    searchParams: Promise<DashboardSearchParams>;
+}) {
+    const user = await getCurrentUserForRole("ACCOUNTANT");
+    const params = await searchParams;
+    const turfId = parsePositiveInteger(getSingleParam(params.turf));
+    const bookingId = parsePositiveInteger(getSingleParam(params.bookingId));
+    const startDate = parseDate(getSingleParam(params.startDate));
+    const endDate = parseDate(getSingleParam(params.endDate));
+    const pageSize = parsePageSize(getSingleParam(params.limit));
+    const requestedPage = parsePositiveInteger(getSingleParam(params.page)) ?? 1;
+    const filters: SQL[] = [];
+
+    if (turfId !== null) {
+        filters.push(eq(bookings.turfId, turfId));
+    }
+    if (bookingId !== null) {
+        filters.push(eq(bookings.id, bookingId));
+    }
+    if (startDate) {
+        filters.push(gte(bookings.date, startDate));
+    }
+    if (endDate) {
+        filters.push(lte(bookings.date, endDate));
+    }
+
+    const whereCondition = filters.length ? and(...filters) : undefined;
+    const [turfs, bookingCount] = await Promise.all([
+        db.select({ id: turf.id, name: turf.name }).from(turf).orderBy(turf.name).all(),
+        db.select({ value: count() }).from(bookings).where(whereCondition).get(),
+    ]);
+
+    const totalBookings = bookingCount?.value ?? 0;
+    const totalPages = Math.ceil(totalBookings / pageSize);
+    const page = totalPages > 0 ? Math.min(requestedPage, totalPages) : 1;
+    const bookingRows = await db
         .select({
-            paymentId: sql<number | null>`paymentRecords.rowid`,
             bookingId: bookings.id,
             customerName: bookings.name,
             turfName: turf.name,
@@ -49,54 +142,61 @@ export async function AccountantPaymentDashboard() {
             duration: bookings.duration,
             totalAmount: bookings.total,
             paymentStatus: bookings.paymentStatus,
-            paymentAmount: paymentRecords.amount,
-            paymentMode: paymentRecords.paymentMode,
-            paymentDescription: paymentRecords.paymentDescription,
-            accountantReviewStatus: paymentRecords.accountantReviewStatus,
         })
         .from(bookings)
-        .leftJoin(paymentRecords, eq(paymentRecords.bookingId, bookings.id))
         .leftJoin(turf, eq(bookings.turfId, turf.id))
+        .where(whereCondition)
         .orderBy(desc(bookings.id))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
         .all();
 
     const bookingsById = new Map<number, AccountantBooking>();
 
-    for (const row of rows) {
-        let booking = bookingsById.get(row.bookingId);
+    for (const row of bookingRows) {
+        bookingsById.set(row.bookingId, { ...row, id: row.bookingId, payments: [] });
+    }
 
-        if (!booking) {
-            booking = {
-                id: row.bookingId,
-                customerName: row.customerName,
-                turfName: row.turfName,
-                date: row.date,
-                time: row.time,
-                duration: row.duration,
-                totalAmount: row.totalAmount,
-                paymentStatus: row.paymentStatus,
-                payments: [],
-            };
-            bookingsById.set(row.bookingId, booking);
-        }
+    const paymentRows = bookingRows.length
+        ? await db
+            .select({
+                id: sql<number>`paymentRecords.rowid`,
+                bookingId: paymentRecords.bookingId,
+                amount: paymentRecords.amount,
+                paymentMode: paymentRecords.paymentMode,
+                description: paymentRecords.paymentDescription,
+                accountantReviewStatus: paymentRecords.accountantReviewStatus,
+            })
+            .from(paymentRecords)
+            .where(inArray(paymentRecords.bookingId, bookingRows.map((booking) => booking.bookingId)))
+            .all()
+        : [];
 
-        if (
-            row.paymentAmount !== null
-            && row.paymentMode !== null
-            && row.accountantReviewStatus !== null
-            && row.paymentId !== null
-        ) {
-            booking.payments.push({
-                id: row.paymentId,
-                amount: row.paymentAmount,
-                paymentMode: row.paymentMode,
-                description: row.paymentDescription,
-                accountantReviewStatus: row.accountantReviewStatus,
-            });
-        }
+    for (const payment of paymentRows) {
+        bookingsById.get(payment.bookingId)?.payments.push({
+            id: payment.id,
+            amount: payment.amount,
+            paymentMode: payment.paymentMode,
+            description: payment.description,
+            accountantReviewStatus: payment.accountantReviewStatus,
+        });
     }
 
     const groupedBookings = [...bookingsById.values()];
+    const firstBooking = totalBookings === 0 ? 0 : (page - 1) * pageSize + 1;
+    const lastBooking = Math.min(page * pageSize, totalBookings);
+    const visiblePages = getVisiblePages(page, totalPages);
+
+    function pageHref(targetPage: number): string {
+        const query = new URLSearchParams();
+        if (turfId !== null) query.set("turf", String(turfId));
+        if (bookingId !== null) query.set("bookingId", String(bookingId));
+        if (startDate) query.set("startDate", startDate);
+        if (endDate) query.set("endDate", endDate);
+        query.set("limit", String(pageSize));
+        query.set("page", String(targetPage));
+        return `/accountant?${query.toString()}`;
+    }
 
     return (
         <PaymentReviewSelectionProvider>
@@ -118,7 +218,68 @@ export async function AccountantPaymentDashboard() {
                     </p>
                 </header>
 
+                <AccountantBookingFilters
+                    turfs={turfs}
+                    turfId={turfId}
+                    bookingId={bookingId}
+                    startDate={startDate}
+                    endDate={endDate}
+                    pageSize={pageSize}
+                />
+
                 <PaymentReviewAction />
+
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm text-slate-600">
+                        Showing {firstBooking}-{lastBooking} of {totalBookings} bookings
+                    </p>
+                    {totalPages > 1 && (
+                        <nav aria-label="Booking pages" className="flex flex-wrap items-center gap-1">
+                            {page > 1 ? (
+                                <Link
+                                    className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-white"
+                                    href={pageHref(page - 1)}
+                                >
+                                    Previous
+                                </Link>
+                            ) : (
+                                <span className="cursor-not-allowed rounded-lg px-3 py-2 text-sm text-slate-400">
+                                    Previous
+                                </span>
+                            )}
+                            {visiblePages.map((pageNumber, index) => pageNumber === "ellipsis" ? (
+                                <span aria-hidden="true" className="px-2 text-slate-400" key={`ellipsis-${index}`}>
+                                    …
+                                </span>
+                            ) : (
+                                <Link
+                                    aria-current={pageNumber === page ? "page" : undefined}
+                                    className={`min-w-10 rounded-lg px-3 py-2 text-center text-sm font-medium ${
+                                        pageNumber === page
+                                            ? "bg-indigo-600 text-white"
+                                            : "text-slate-700 hover:bg-white"
+                                    }`}
+                                    href={pageHref(pageNumber)}
+                                    key={pageNumber}
+                                >
+                                    {pageNumber}
+                                </Link>
+                            ))}
+                            {page < totalPages ? (
+                                <Link
+                                    className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-white"
+                                    href={pageHref(page + 1)}
+                                >
+                                    Next
+                                </Link>
+                            ) : (
+                                <span className="cursor-not-allowed rounded-lg px-3 py-2 text-sm text-slate-400">
+                                    Next
+                                </span>
+                            )}
+                        </nav>
+                    )}
+                </div>
 
                 {groupedBookings.length === 0 ? (
                     <section className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center shadow-sm">
