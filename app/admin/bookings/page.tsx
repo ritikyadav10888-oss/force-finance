@@ -154,6 +154,7 @@ async function AdminBookingsContent({
             contactNumber: bookings.contactNumber,
             date: bookings.date,
             groundId: bookings.turfPlatformId,
+            groundName: turfPlatform.name,
             total: bookings.total,
             amountPaid: paidAmount,
             turfName: turf.name,
@@ -161,6 +162,7 @@ async function AdminBookingsContent({
         .from(bookings)
         .leftJoin(paymentRecords, eq(paymentRecords.bookingId, bookings.id))
         .leftJoin(turf, eq(bookings.turfId, turf.id))
+        .leftJoin(turfPlatform, eq(bookings.turfPlatformId, turfPlatform.id))
         .where(filters.length ? and(...filters) : undefined)
         .groupBy(bookings.id)
         .having(paymentCondition)

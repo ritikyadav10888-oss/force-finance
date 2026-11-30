@@ -160,11 +160,13 @@ async function StaffPageContent({
             contactNumber: bookings.contactNumber,
             date: bookings.date,
             groundId: bookings.turfPlatformId,
+            groundName: turfPlatform.name,
             total: bookings.total,
             amountPaid: paidAmount,
         })
         .from(bookings)
         .leftJoin(paymentRecords, eq(paymentRecords.bookingId, bookings.id))
+        .leftJoin(turfPlatform, eq(bookings.turfPlatformId, turfPlatform.id))
         .where(filters.length ? and(...filters) : undefined)
         .groupBy(bookings.id)
         .having(paymentCondition)

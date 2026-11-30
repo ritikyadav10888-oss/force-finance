@@ -15,6 +15,7 @@ type Booking = {
     total: number;
     amountPaid: number;
     turfName?: string | null;
+    groundName?: string | null;
 };
 
 type Ground = {
@@ -149,7 +150,7 @@ export function BookingList({
 
     return (
         <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
-            <div className="mx-auto max-w-6xl space-y-6">
+            <div className="mx-auto max-w-[90rem] space-y-6">
                 <header>
                     <h1 className="text-3xl font-bold text-slate-900">Bookings</h1>
                     <p className="mt-2 text-slate-600">
@@ -322,7 +323,10 @@ export function BookingList({
                             : "No bookings match your selected filters."}
                     </div>
                 ) : (
-                    <section aria-label="Bookings" className="space-y-4">
+                    <section
+                        aria-label="Bookings"
+                        className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 xl:grid-cols-3"
+                    >
                         {bookings.map((booking) => (
                             <BookingCard
                                 booking={booking}
@@ -412,11 +416,10 @@ export function BookingList({
                                         <button
                                             aria-current={pageNumber === page ? "page" : undefined}
                                             aria-label={`Go to page ${pageNumber}`}
-                                            className={`min-w-10 rounded-lg px-3 py-2 text-center text-sm font-medium ${
-                                                pageNumber === page
-                                                    ? "bg-indigo-600 text-white"
-                                                    : "text-slate-700 hover:bg-slate-100"
-                                            } disabled:cursor-not-allowed disabled:opacity-50`}
+                                            className={`min-w-10 rounded-lg px-3 py-2 text-center text-sm font-medium ${pageNumber === page
+                                                ? "bg-indigo-600 text-white"
+                                                : "text-slate-700 hover:bg-slate-100"
+                                                } disabled:cursor-not-allowed disabled:opacity-50`}
                                             disabled={isPending || pageNumber === page}
                                             onClick={() => goToPage(pageNumber)}
                                             key={pageNumber}
@@ -492,41 +495,44 @@ function BookingCard({
     const isPaid = amountDue === 0;
 
     return (
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 flex-1">
-                    <div className="flex items-start gap-5">
-                        <div className="shrink-0">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                Booking ID
+        <article className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6">
+            <div className="space-y-5">
+                <div className="grid w-full grid-cols-2 gap-4">
+                    <div className="min-w-0">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            Booking ID
+                        </p>
+                        <h2 className="mt-1 text-lg font-bold text-slate-900">#{booking.id}</h2>
+                        {booking.turfName ? (
+                            <p className="mt-1 break-words text-sm text-slate-600">{booking.turfName}</p>
+                        ) : null}
+                        {booking.groundName ? (
+                            <p className="mt-1 break-words text-sm text-slate-500">
+                                {booking.groundName}
                             </p>
-                            <h2 className="mt-1 text-lg font-bold text-slate-900">#{booking.id}</h2>
-                            {booking.turfName ? (
-                                <p className="mt-1 text-sm text-slate-600">{booking.turfName}</p>
-                            ) : null}
-                        </div>
-                        <div className="min-w-0 border-l border-slate-100 pl-5">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                Customer Details
-                            </p>
-                            <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
-                                Name
-                            </p>
-                            <p className="mt-0.5 font-semibold text-slate-900">{booking.name}</p>
-                            <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
-                                Contact
-                            </p>
-                            <a
-                                className="mt-0.5 inline-block text-sm text-slate-600 hover:text-indigo-700 hover:underline"
-                                href={`tel:${booking.contactNumber}`}
-                            >
-                                {booking.contactNumber}
-                            </a>
-                        </div>
+                        ) : null}
+                    </div>
+                    <div className="min-w-0 border-l border-slate-100 pl-4 text-left">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            Customer Details
+                        </p>
+                        <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                            Name
+                        </p>
+                        <p className="mt-0.5 break-words font-semibold text-slate-900">{booking.name}</p>
+                        <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                            Contact
+                        </p>
+                        <a
+                            className="mt-0.5 inline-block break-all text-sm text-slate-600 hover:text-indigo-700 hover:underline"
+                            href={`tel:${booking.contactNumber}`}
+                        >
+                            {booking.contactNumber}
+                        </a>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 border-t border-slate-100 pt-4 sm:min-w-72 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+                <div className="grid w-full grid-cols-2 gap-4 border-t border-slate-100 pt-4 text-left">
                     <div>
                         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                             Booking total
@@ -535,7 +541,7 @@ function BookingCard({
                             {currencyFormatter.format(booking.total)}
                         </p>
                     </div>
-                    <div className="text-right">
+                    <div>
                         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                             Payment status
                         </p>
@@ -556,7 +562,7 @@ function BookingCard({
                                 {currencyFormatter.format(amountPaid)}
                             </p>
                         </div>
-                        <div className="text-right">
+                        <div>
                             <p className="text-sm font-medium text-slate-600">Amount due</p>
                             <p className="mt-1 text-lg font-bold text-slate-900">
                                 {currencyFormatter.format(amountDue)}
@@ -564,7 +570,7 @@ function BookingCard({
                         </div>
                     </div>
                     <Link
-                        className="col-span-2 justify-self-end text-sm font-semibold text-indigo-700 hover:text-indigo-900 hover:underline"
+                        className="col-span-2 justify-self-start text-sm font-semibold text-indigo-700 hover:text-indigo-900 hover:underline"
                         href={`${bookingDetailBasePath}/${booking.id}`}
                     >
                         View booking details
