@@ -9,6 +9,7 @@ import {
 import { useRouter } from "next/navigation";
 
 type PaymentReviewSelectionContextValue = {
+    bookingId: number;
     selectedPaymentIds: number[];
     togglePayment: (paymentId: number, selected: boolean) => void;
     error: string | null;
@@ -20,8 +21,10 @@ const PaymentReviewSelectionContext =
     createContext<PaymentReviewSelectionContextValue | null>(null);
 
 export function PaymentReviewSelectionProvider({
+    bookingId,
     children,
 }: {
+    bookingId: number;
     children: ReactNode;
 }) {
     const [selectedPaymentIds, setSelectedPaymentIds] = useState<number[]>([]);
@@ -46,7 +49,7 @@ export function PaymentReviewSelectionProvider({
             const response = await fetch("/api/accountant/payments/review", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ paymentIds: selectedPaymentIds }),
+                body: JSON.stringify({ bookingId, paymentIds: selectedPaymentIds }),
             });
             const result: unknown = await response.json();
 
@@ -77,6 +80,7 @@ export function PaymentReviewSelectionProvider({
     return (
         <PaymentReviewSelectionContext.Provider
             value={{
+                bookingId,
                 selectedPaymentIds,
                 togglePayment,
                 error,
@@ -120,7 +124,7 @@ export function PaymentReviewAction() {
                 onClick={selection.markSelectedPaymentsAsReviewed}
                 type="button"
             >
-                {selection.isProcessing ? "Processing..." : "Mark Process"}
+                {selection.isProcessing ? "Marking reviewed..." : "Mark reviewed"}
             </button>
         </section>
     );
@@ -139,7 +143,7 @@ export function PaymentReviewCheckbox({
 
     return (
         <input
-            aria-label={`Select payment record ${paymentId}`}
+            aria-label={`Select payment record ${paymentId} for booking ${selection.bookingId}`}
             checked={selection.selectedPaymentIds.includes(paymentId)}
             className="size-4 accent-indigo-600"
             onChange={(event) => selection.togglePayment(paymentId, event.target.checked)}

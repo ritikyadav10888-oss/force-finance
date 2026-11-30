@@ -2,10 +2,14 @@ import { and, count, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-
 import Link from "next/link";
 
 import { db } from "@/db";
+import { BookingSummaryCards } from "@/components/booking/booking-summary-cards";
 import { bookings } from "@/db/model/booking.model";
+import { AVAILABLEPLATFORMS } from "@/db/model/constants";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { turf } from "@/db/model/turf.model";
 import { getCurrentUserForRole } from "@/lib/auth/current-user";
+import { getBookingDateRange } from "@/lib/bookings/date-range";
+import { getBookingSummary } from "@/lib/bookings/get-booking-summary";
 import { AccountantBookingFilters } from "@/components/accountant/accountant-booking-filters";
 import {
     PaymentReviewAction,
@@ -53,20 +57,6 @@ function parsePositiveInteger(value: string): number | null {
     return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function parseDate(value: string): string {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-        return "";
-    }
-
-    const [year, month, day] = value.split("-").map(Number);
-    const date = new Date(Date.UTC(year, month - 1, day));
-    return date.getUTCFullYear() === year
-        && date.getUTCMonth() === month - 1
-        && date.getUTCDate() === day
-        ? value
-        : "";
-}
-
 function parsePageSize(value: string): number {
     const parsed = Number(value);
     return PAGE_SIZE_OPTIONS.includes(parsed as (typeof PAGE_SIZE_OPTIONS)[number])
@@ -104,8 +94,13 @@ export async function AccountantPaymentDashboard({
     const params = await searchParams;
     const turfId = parsePositiveInteger(getSingleParam(params.turf));
     const bookingId = parsePositiveInteger(getSingleParam(params.bookingId));
-    const startDate = parseDate(getSingleParam(params.startDate));
-    const endDate = parseDate(getSingleParam(params.endDate));
+    const { startDate, endDate } = getBookingDateRange(
+        getSingleParam(params.startDate),
+        getSingleParam(params.endDate),
+    );
+    const platformValue = getSingleParam(params.platform);
+    const platform =
+        AVAILABLEPLATFORMS.find((availablePlatform) => availablePlatform === platformValue) ?? "ALL";
     const pageSize = parsePageSize(getSingleParam(params.limit));
     const requestedPage = parsePositiveInteger(getSingleParam(params.page)) ?? 1;
     const filters: SQL[] = [];
@@ -122,11 +117,15 @@ export async function AccountantPaymentDashboard({
     if (endDate) {
         filters.push(lte(bookings.date, endDate));
     }
+    if (platform !== "ALL") {
+        filters.push(eq(bookings.platform, platform));
+    }
 
     const whereCondition = filters.length ? and(...filters) : undefined;
-    const [turfs, bookingCount] = await Promise.all([
+    const [turfs, bookingCount, summary] = await Promise.all([
         db.select({ id: turf.id, name: turf.name }).from(turf).orderBy(turf.name).all(),
         db.select({ value: count() }).from(bookings).where(whereCondition).get(),
+        getBookingSummary(filters),
     ]);
 
     const totalBookings = bookingCount?.value ?? 0;
@@ -193,13 +192,13 @@ export async function AccountantPaymentDashboard({
         if (bookingId !== null) query.set("bookingId", String(bookingId));
         if (startDate) query.set("startDate", startDate);
         if (endDate) query.set("endDate", endDate);
+        if (platform !== "ALL") query.set("platform", platform);
         query.set("limit", String(pageSize));
         query.set("page", String(targetPage));
         return `/accountant?${query.toString()}`;
     }
 
     return (
-        <PaymentReviewSelectionProvider>
         <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
             <div className="mx-auto max-w-6xl space-y-6">
                 <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
@@ -218,16 +217,21 @@ export async function AccountantPaymentDashboard({
                     </p>
                 </header>
 
+                <BookingSummaryCards
+                    summary={summary}
+                    startDate={startDate}
+                    endDate={endDate}
+                />
+
                 <AccountantBookingFilters
                     turfs={turfs}
                     turfId={turfId}
                     bookingId={bookingId}
                     startDate={startDate}
                     endDate={endDate}
+                    platform={platform}
                     pageSize={pageSize}
                 />
-
-                <PaymentReviewAction />
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-sm text-slate-600">
@@ -291,11 +295,11 @@ export async function AccountantPaymentDashboard({
                 ) : (
                     <div className="space-y-5">
                         {groupedBookings.map((booking) => (
-                            <section
-                                aria-labelledby={`booking-${booking.id}`}
-                                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-                                key={booking.id}
-                            >
+                            <PaymentReviewSelectionProvider bookingId={booking.id} key={booking.id}>
+                                <section
+                                    aria-labelledby={`booking-${booking.id}`}
+                                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                                >
                                 <div className="border-b border-slate-100 p-5 sm:p-6">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <h2
@@ -443,13 +447,16 @@ export async function AccountantPaymentDashboard({
                                         </div>
                                     )}
                                 </div>
-                            </section>
+                                    <div className="border-t border-slate-100 p-5 sm:p-6">
+                                        <PaymentReviewAction />
+                                    </div>
+                                </section>
+                            </PaymentReviewSelectionProvider>
                         ))}
                     </div>
                 )}
             </div>
         </main>
-        </PaymentReviewSelectionProvider>
     );
 }
 

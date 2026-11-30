@@ -6,6 +6,7 @@ import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { getCurrentUser } from "@/lib/auth/current-user";
 
 const markPaymentsAsReviewedValidator = z.object({
+    bookingId: z.number().int().positive(),
     paymentIds: z
         .array(z.number().int().positive())
         .min(1)
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
         const result = db.transaction((transaction) => {
             const selectedPayments = transaction
                 .select({
+                    bookingId: paymentRecords.bookingId,
                     status: paymentRecords.accountantReviewStatus,
                 })
                 .from(paymentRecords)
@@ -54,6 +56,7 @@ export async function POST(request: Request) {
 
             if (
                 selectedPayments.length !== validation.data.paymentIds.length
+                || selectedPayments.some((payment) => payment.bookingId !== validation.data.bookingId)
                 || selectedPayments.some((payment) => payment.status !== "PENDING_REVIEW")
             ) {
                 return false;
@@ -76,7 +79,7 @@ export async function POST(request: Request) {
         if (!result) {
             return Response.json(
                 {
-                    error: "One or more selected payments are no longer pending review. Refresh and try again.",
+                    error: "One or more selected payments do not belong to this booking or are no longer pending review. Refresh and try again.",
                 },
                 { status: 409 },
             );

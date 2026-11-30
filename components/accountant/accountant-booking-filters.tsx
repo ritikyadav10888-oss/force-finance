@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, type ChangeEvent } from "react";
 
+import { AVAILABLEPLATFORMS } from "@/db/model/constants";
+
 type TurfOption = {
     id: number;
     name: string | null;
@@ -17,6 +19,7 @@ export function AccountantBookingFilters({
     bookingId,
     startDate,
     endDate,
+    platform,
     pageSize,
 }: {
     turfs: TurfOption[];
@@ -24,6 +27,7 @@ export function AccountantBookingFilters({
     bookingId: number | null;
     startDate: string;
     endDate: string;
+    platform: (typeof AVAILABLEPLATFORMS)[number] | "ALL";
     pageSize: number;
 }) {
     const router = useRouter();
@@ -84,6 +88,29 @@ export function AccountantBookingFilters({
                     {turfs.map((option) => (
                         <option key={option.id} value={option.id}>
                             {option.name ?? `Turf ${option.id}`}
+                        </option>
+                    ))}
+                </select>
+            </div>
+            <div>
+                <label
+                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                    htmlFor="accountant-platform-filter"
+                >
+                    Booking platform
+                </label>
+                <select
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900"
+                    defaultValue={platform}
+                    id="accountant-platform-filter"
+                    name="platform"
+                >
+                    <option value="ALL">All platforms</option>
+                    {AVAILABLEPLATFORMS.map((option) => (
+                        <option key={option} value={option}>
+                            {option === "GOUNDS"
+                                ? "Gounds"
+                                : option.charAt(0) + option.slice(1).toLowerCase()}
                         </option>
                     ))}
                 </select>

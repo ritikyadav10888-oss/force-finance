@@ -342,7 +342,7 @@ async function main() {
             startTime: "19:00",
             endTime: "20:30",
             total: 3700,
-            platform: "PLAYOFFS",
+            platform: "PLAYO",
         });
         ensureAdditionalItem(transaction, partialBookingId, {
             name: "Seed Demo Water",
@@ -365,7 +365,7 @@ async function main() {
             startTime: "17:30",
             endTime: "19:00",
             total: 1800,
-            platform: "OTHERS",
+            platform: "DISTRICT",
         });
         return {
             turfs: 2,

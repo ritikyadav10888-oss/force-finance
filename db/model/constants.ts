@@ -18,6 +18,11 @@ export const PAYMENTSTATUS = [
 
 export const AVAILABLEPLATFORMS = [
     "GOUNDS",
-    "PLAYOFFS",
-    "OTHERS",
+    "ON CALL",
+    "PLAYSPORT",
+    "PLAYO",
+    "DISTRICT",
+    "HUDDLE",
+    "CRICK BUDDY",
+    "KHELO MORE",
 ] as const

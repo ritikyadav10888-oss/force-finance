@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useTransition, type ChangeEvent, type FormEvent } from "react";
 
+import { AVAILABLEPLATFORMS } from "@/db/model/constants";
+
 type Booking = {
     id: number;
     name: string;
@@ -45,6 +47,7 @@ export function BookingList({
     startDate,
     endDate,
     selectedGroundId,
+    selectedPlatform,
     paymentFilter,
     page,
     pageSize,
@@ -60,6 +63,7 @@ export function BookingList({
     startDate: string;
     endDate: string;
     selectedGroundId: number | null;
+    selectedPlatform: (typeof AVAILABLEPLATFORMS)[number] | "ALL";
     paymentFilter: PaymentFilter;
     page: number;
     pageSize: number;
@@ -121,6 +125,7 @@ export function BookingList({
         if (startDate) params.set("startDate", startDate);
         if (endDate) params.set("endDate", endDate);
         if (selectedGroundId !== null) params.set("ground", String(selectedGroundId));
+        if (selectedPlatform !== "ALL") params.set("platform", selectedPlatform);
         if (paymentFilter !== "ALL") params.set("payment", paymentFilter);
         params.set("limit", String(pageSize));
         params.set("page", String(targetPage));
@@ -183,7 +188,7 @@ export function BookingList({
 
                 <form
                     action={basePath}
-                    className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 sm:items-end 2xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]"
+                    className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 sm:items-end 2xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto]"
                     method="get"
                     onChange={handleFilterChange}
                     onSubmit={handleFormSubmit}
@@ -264,6 +269,29 @@ export function BookingList({
                     <div>
                         <label
                             className="mb-1.5 block text-sm font-medium text-slate-700"
+                            htmlFor="booking-platform-filter"
+                        >
+                            Booking platform
+                        </label>
+                        <select
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:min-w-40"
+                            id="booking-platform-filter"
+                            name="platform"
+                            defaultValue={selectedPlatform}
+                        >
+                            <option value="ALL">All platforms</option>
+                            {AVAILABLEPLATFORMS.map((platform) => (
+                                <option key={platform} value={platform}>
+                                    {platform === "GOUNDS"
+                                        ? "Gounds"
+                                        : platform.charAt(0) + platform.slice(1).toLowerCase()}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div>
+                        <label
+                            className="mb-1.5 block text-sm font-medium text-slate-700"
                             htmlFor="payment-filter"
                         >
                             Payment status
@@ -317,6 +345,9 @@ export function BookingList({
                         {endDate && <input name="endDate" type="hidden" value={endDate} />}
                         {selectedGroundId !== null && (
                             <input name="ground" type="hidden" value={selectedGroundId} />
+                        )}
+                        {selectedPlatform !== "ALL" && (
+                            <input name="platform" type="hidden" value={selectedPlatform} />
                         )}
                         {paymentFilter !== "ALL" && (
                             <input name="payment" type="hidden" value={paymentFilter} />

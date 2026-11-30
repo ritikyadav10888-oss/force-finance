@@ -14,12 +14,16 @@ import {
 import { Suspense } from "react";
 
 import { BookingList, type PaymentFilter } from "@/components/staff/booking-list";
+import { BookingSummaryCards } from "@/components/booking/booking-summary-cards";
 import { db } from "@/db";
 import { bookings } from "@/db/model/booking.model";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
+import { AVAILABLEPLATFORMS } from "@/db/model/constants";
 import { getCurrentUserForRole } from "@/lib/auth/current-user";
+import { getBookingDateRange } from "@/lib/bookings/date-range";
+import { getBookingSummary } from "@/lib/bookings/get-booking-summary";
 
 const DEFAULT_PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
@@ -73,8 +77,10 @@ async function AdminBookingsContent({
 
     const params = await searchParams;
     const search = getSingleParam(params.search).trim();
-    const startDate = getSingleParam(params.startDate);
-    const endDate = getSingleParam(params.endDate);
+    const { startDate, endDate } = getBookingDateRange(
+        getSingleParam(params.startDate),
+        getSingleParam(params.endDate),
+    );
     const groundParam = getSingleParam(params.ground);
     const groundId = Number(groundParam);
     const selectedGroundId =
@@ -82,6 +88,9 @@ async function AdminBookingsContent({
             ? groundId
             : null;
     const paymentFilter = parsePaymentFilter(getSingleParam(params.payment));
+    const platformValue = getSingleParam(params.platform);
+    const selectedPlatform =
+        AVAILABLEPLATFORMS.find((platform) => platform === platformValue) ?? "ALL";
     const requestedPage = parsePage(getSingleParam(params.page));
     const pageSize = parsePageSize(getSingleParam(params.limit));
 
@@ -98,6 +107,9 @@ async function AdminBookingsContent({
     if (endDate) filters.push(lte(bookings.date, endDate));
     if (selectedGroundId !== null) {
         filters.push(eq(bookings.turfPlatformId, selectedGroundId));
+    }
+    if (selectedPlatform !== "ALL") {
+        filters.push(eq(bookings.platform, selectedPlatform));
     }
 
     const paidAmount = sql<number>`coalesce(sum(${paymentRecords.amount}), 0)`;
@@ -117,7 +129,7 @@ async function AdminBookingsContent({
         .having(paymentCondition)
         .as("matching_bookings");
 
-    const [bookingCount, grounds] = await Promise.all([
+    const [bookingCount, grounds, summary] = await Promise.all([
         db.select({ value: count() }).from(matchingBookingIds).get(),
         db
             .select({
@@ -128,6 +140,7 @@ async function AdminBookingsContent({
             .from(turfPlatform)
             .leftJoin(turf, eq(turfPlatform.turfId, turf.id))
             .all(),
+        getBookingSummary(filters, paymentCondition),
     ]);
 
     const totalBookings = bookingCount?.value ?? 0;
@@ -157,32 +170,40 @@ async function AdminBookingsContent({
         .all();
 
     return (
-        <BookingList
-            bookings={paginatedBookings}
-            managedTurf={{
-                name: "All turfs",
-                address: "Review and manage bookings across every turf.",
-                groundCount: grounds.length,
-                headingLabel: "All turfs",
-                description: "This dashboard shows bookings and grounds across every turf.",
-            }}
-            startDate={startDate}
-            endDate={endDate}
-            grounds={grounds.map((ground) => ({
-                id: ground.id,
-                name: ground.name,
-                turfName: ground.turfName ?? undefined,
-            }))}
-            page={page}
-            pageSize={pageSize}
-            paymentFilter={paymentFilter}
-            search={search}
-            selectedGroundId={selectedGroundId}
-            totalBookings={totalBookings}
-            totalPages={totalPages}
-            basePath="/admin/bookings"
-            bookingDetailBasePath="/admin/bookings"
-        />
+        <>
+            <div className="bg-slate-100 px-4 pt-8 sm:px-6">
+                <div className="mx-auto max-w-6xl">
+                    <BookingSummaryCards summary={summary} startDate={startDate} endDate={endDate} />
+                </div>
+            </div>
+            <BookingList
+                bookings={paginatedBookings}
+                managedTurf={{
+                    name: "All turfs",
+                    address: "Review and manage bookings across every turf.",
+                    groundCount: grounds.length,
+                    headingLabel: "All turfs",
+                    description: "This dashboard shows bookings and grounds across every turf.",
+                }}
+                startDate={startDate}
+                endDate={endDate}
+                grounds={grounds.map((ground) => ({
+                    id: ground.id,
+                    name: ground.name,
+                    turfName: ground.turfName ?? undefined,
+                }))}
+                page={page}
+                pageSize={pageSize}
+                paymentFilter={paymentFilter}
+                search={search}
+                selectedGroundId={selectedGroundId}
+                selectedPlatform={selectedPlatform}
+                totalBookings={totalBookings}
+                totalPages={totalPages}
+                basePath="/admin/bookings"
+                bookingDetailBasePath="/admin/bookings"
+            />
+        </>
     );
 }
 
