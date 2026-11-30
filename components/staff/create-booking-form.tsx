@@ -10,6 +10,7 @@ import {
     type CreateBookingFormValues,
 } from "@/validators/booking.validator";
 import { getApiError, isRecord } from "@/components/admin/forms/admin-form-utils";
+import { AVAILABLEPLATFORMS } from "@/db/model/constants";
 
 type TurfOption = {
     id: number;
@@ -44,35 +45,21 @@ export function CreateBookingForm() {
         defaultValues: {
             turfId: "",
             turfPlatformId: "",
-            duration: "",
             date: "",
-            time: "",
+            startTime: "",
+            endTime: "",
             name: "",
             contactNumber: "",
-            groundRate: ""
+            total: "",
+            platform: "",
         },
     });
 
     const selectedTurfId = useWatch({ control, name: "turfId" });
-    const duration = useWatch({ control, name: "duration" });
-    const groundRate = useWatch({ control, name: "groundRate" });
+    const totalPrice = useWatch({ control, name: "total" });
     const availableGrounds = grounds.filter(
         (ground) => ground.turfId === Number(selectedTurfId),
     );
-    const durationHours = Number(duration);
-    const hourlyRate = Number(groundRate);
-    const amount =
-        Number.isFinite(durationHours) &&
-        Number.isFinite(hourlyRate) &&
-        durationHours > 0 &&
-        hourlyRate > 0
-            ? Math.round(durationHours * hourlyRate)
-            : 0;
-    const formattedAmount = new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-        maximumFractionDigits: 0,
-    }).format(amount);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -252,7 +239,7 @@ export function CreateBookingForm() {
                     render={({ field, fieldState: { error } }) => (
                         <label className="block text-sm font-medium text-slate-700">
                             Customer name
-                            <input {...field} autoComplete="name" className={fieldClassName} maxLength={100} />
+                            <input {...field} autoComplete="name" className={fieldClassName} maxLength={100} placeholder="Enter Customer Name" />
                             {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
                         </label>
                     )}
@@ -263,7 +250,7 @@ export function CreateBookingForm() {
                     render={({ field, fieldState: { error } }) => (
                         <label className="block text-sm font-medium text-slate-700">
                             Contact number
-                            <input {...field} autoComplete="tel" className={fieldClassName} maxLength={20} type="tel" />
+                            <input {...field} autoComplete="tel" className={fieldClassName} maxLength={20} type="tel" placeholder="Enter Contact Number" />
                             {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
                         </label>
                     )}
@@ -283,7 +270,30 @@ export function CreateBookingForm() {
                     )}
                 />
                 <Controller
-                    name="time"
+                    name="platform"
+                    control={control}
+                    render={({ field, fieldState: { error } }) => (
+                        <label className="block text-sm font-medium text-slate-700">
+                            Booking platform
+                            <select {...field} className={fieldClassName}>
+                                <option value="">Select a platform</option>
+                                {AVAILABLEPLATFORMS.map((platform) => (
+                                    <option key={platform} value={platform}>
+                                        {platform === "GOUNDS"
+                                            ? "Gounds"
+                                            : platform.charAt(0) + platform.slice(1).toLowerCase()}
+                                    </option>
+                                ))}
+                            </select>
+                            {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
+                        </label>
+                    )}
+                />
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+                <Controller
+                    name="startTime"
                     control={control}
                     render={({ field, fieldState: { error } }) => (
                         <label className="block text-sm font-medium text-slate-700">
@@ -293,49 +303,42 @@ export function CreateBookingForm() {
                         </label>
                     )}
                 />
+                <Controller
+                    name="endTime"
+                    control={control}
+                    render={({ field, fieldState: { error } }) => (
+                        <label className="block text-sm font-medium text-slate-700">
+                            End time
+                            <input {...field} className={fieldClassName} type="time" />
+                            {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
+                        </label>
+                    )}
+                />
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
-                <Controller
-                    name="duration"
-                    control={control}
-                    render={({ field, fieldState: { error } }) => (
-                        <label className="block text-sm font-medium text-slate-700">
-                            Duration (hours)
-                            <input
-                                {...field}
-                                className={fieldClassName}
-                                min="0.5"
-                                max="24"
-                                step="0.5"
-                                type="number"
-                            />
-                            {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
-                        </label>
-                    )}
-                />
-                <Controller
-                    name="groundRate"
-                    control={control}
-                    render={({ field, fieldState: { error } }) => (
-                        <label className="block text-sm font-medium text-slate-700">
-                            Ground rate (₹ per hour)
-                            <input {...field} className={fieldClassName} min="0" step="1" type="number" />
-                            {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
-                        </label>
-                    )}
-                />
-            </div>
+            <Controller
+                name="total"
+                control={control}
+                render={({ field, fieldState: { error } }) => (
+                    <label className="block text-sm font-medium text-slate-700">
+                        Total price (₹)
+                        <input {...field} className={fieldClassName} min="0" max="1000000" step="1" type="number" />
+                        {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
+                    </label>
+                )}
+            />
 
             <section
                 aria-live="polite"
                 className="flex items-center justify-between rounded-xl bg-indigo-50 px-4 py-4"
             >
                 <div>
-                    <h2 className="font-semibold text-slate-900">Booking amount</h2>
-                    <p className="mt-1 text-sm text-slate-600">Duration × ground rate per hour</p>
+                    <h2 className="font-semibold text-slate-900">Total price</h2>
+                    <p className="mt-1 text-sm text-slate-600">Enter the total booking price</p>
                 </div>
-                <p className="text-xl font-bold text-indigo-700">{formattedAmount}</p>
+                <p className="text-xl font-bold text-indigo-700">
+                    ₹{Number(totalPrice || 0).toLocaleString("en-IN")}
+                </p>
             </section>
 
             <button

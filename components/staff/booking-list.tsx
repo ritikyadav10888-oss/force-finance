@@ -12,17 +12,21 @@ type Booking = {
     groundId: number;
     total: number;
     amountPaid: number;
+    turfName?: string | null;
 };
 
 type Ground = {
     id: number;
     name: string;
+    turfName?: string;
 };
 
 type ManagedTurf = {
     name: string;
     address: string | null | undefined;
     groundCount: number;
+    headingLabel: string;
+    description: string;
 };
 
 export type PaymentFilter = "ALL" | "PAID" | "UNPAID";
@@ -46,6 +50,8 @@ export function BookingList({
     pageSize,
     totalBookings,
     totalPages,
+    basePath = "/staff",
+    bookingDetailBasePath = "/staff/booking",
 }: {
     bookings: Booking[];
     managedTurf: ManagedTurf;
@@ -59,6 +65,8 @@ export function BookingList({
     pageSize: number;
     totalBookings: number;
     totalPages: number;
+    basePath?: string;
+    bookingDetailBasePath?: string;
 }) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
@@ -74,7 +82,7 @@ export function BookingList({
 
         const query = params.toString();
         startTransition(() => {
-            router.replace(query ? `/staff?${query}` : "/staff", { scroll: false });
+            router.replace(query ? `${basePath}?${query}` : basePath, { scroll: false });
         });
     }
 
@@ -116,7 +124,7 @@ export function BookingList({
         if (paymentFilter !== "ALL") params.set("payment", paymentFilter);
         params.set("limit", String(pageSize));
         params.set("page", String(targetPage));
-        return `/staff?${params.toString()}`;
+        return `${basePath}?${params.toString()}`;
     }
 
     function goToPage(targetPage: number) {
@@ -151,7 +159,7 @@ export function BookingList({
                     <div className="flex flex-wrap items-start justify-between gap-4">
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600">
-                                Your managed turf
+                                {managedTurf.headingLabel}
                             </p>
                             <h2
                                 className="mt-2 text-xl font-bold text-slate-900"
@@ -169,12 +177,12 @@ export function BookingList({
                         </span>
                     </div>
                     <p className="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-500">
-                        This dashboard shows bookings and grounds for your assigned turf.
+                        {managedTurf.description}
                     </p>
                 </section>
 
                 <form
-                    action="/staff"
+                    action={basePath}
                     className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 sm:items-end 2xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]"
                     method="get"
                     onChange={handleFilterChange}
@@ -199,7 +207,7 @@ export function BookingList({
                             <option value="">All grounds</option>
                             {grounds.map((ground) => (
                                 <option key={ground.id} value={ground.id}>
-                                    {ground.name}
+                                    {ground.turfName ? `${ground.turfName} · ${ground.name}` : ground.name}
                                 </option>
                             ))}
                         </select>
@@ -288,13 +296,17 @@ export function BookingList({
                 ) : (
                     <section aria-label="Bookings" className="space-y-4">
                         {bookings.map((booking) => (
-                            <BookingCard booking={booking} key={booking.id} />
+                            <BookingCard
+                                booking={booking}
+                                bookingDetailBasePath={bookingDetailBasePath}
+                                key={booking.id}
+                            />
                         ))}
                     </section>
                 )}
                 <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
                     <form
-                        action="/staff"
+                        action={basePath}
                         className="flex flex-wrap items-end gap-3"
                         method="get"
                         onChange={handleFilterChange}
@@ -437,7 +449,13 @@ function getVisiblePages(
     return visiblePages;
 }
 
-function BookingCard({ booking }: { booking: Booking }) {
+function BookingCard({
+    booking,
+    bookingDetailBasePath,
+}: {
+    booking: Booking;
+    bookingDetailBasePath: string;
+}) {
     const amountPaid = booking.amountPaid;
     const amountDue = Math.max(0, booking.total - amountPaid);
     const isPaid = amountDue === 0;
@@ -445,28 +463,35 @@ function BookingCard({ booking }: { booking: Booking }) {
     return (
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Booking ID
-                    </p>
-                    <h2 className="mt-1 text-lg font-bold text-slate-900">#{booking.id}</h2>
-                    <div className="mt-4 border-t border-slate-100 pt-3">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Customer Details
-                        </p>
-                        <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
-                            Name
-                        </p>
-                        <p className="mt-0.5 font-semibold text-slate-900">{booking.name}</p>
-                        <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
-                            Contact
-                        </p>
-                        <a
-                            className="mt-0.5 inline-block text-sm text-slate-600 hover:text-indigo-700 hover:underline"
-                            href={`tel:${booking.contactNumber}`}
-                        >
-                            {booking.contactNumber}
-                        </a>
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-start gap-5">
+                        <div className="shrink-0">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                Booking ID
+                            </p>
+                            <h2 className="mt-1 text-lg font-bold text-slate-900">#{booking.id}</h2>
+                            {booking.turfName ? (
+                                <p className="mt-1 text-sm text-slate-600">{booking.turfName}</p>
+                            ) : null}
+                        </div>
+                        <div className="min-w-0 border-l border-slate-100 pl-5">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                Customer Details
+                            </p>
+                            <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                                Name
+                            </p>
+                            <p className="mt-0.5 font-semibold text-slate-900">{booking.name}</p>
+                            <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                                Contact
+                            </p>
+                            <a
+                                className="mt-0.5 inline-block text-sm text-slate-600 hover:text-indigo-700 hover:underline"
+                                href={`tel:${booking.contactNumber}`}
+                            >
+                                {booking.contactNumber}
+                            </a>
+                        </div>
                     </div>
                 </div>
 
@@ -509,7 +534,7 @@ function BookingCard({ booking }: { booking: Booking }) {
                     </div>
                     <Link
                         className="col-span-2 justify-self-end text-sm font-semibold text-indigo-700 hover:text-indigo-900 hover:underline"
-                        href={`/staff/booking/${booking.id}`}
+                        href={`${bookingDetailBasePath}/${booking.id}`}
                     >
                         View booking details
                     </Link>

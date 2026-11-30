@@ -18,8 +18,8 @@ type AccountantBooking = {
     customerName: string;
     turfName: string | null;
     date: string;
-    time: string;
-    duration: string;
+    startTime: string;
+    endTime: string;
     totalAmount: number;
     paymentStatus: "PAID" | "PENDING" | null;
     payments: {
@@ -138,8 +138,8 @@ export async function AccountantPaymentDashboard({
             customerName: bookings.name,
             turfName: turf.name,
             date: bookings.date,
-            time: bookings.time,
-            duration: bookings.duration,
+            startTime: bookings.startTime,
+            endTime: bookings.endTime,
             totalAmount: bookings.total,
             paymentStatus: bookings.paymentStatus,
         })
@@ -327,8 +327,8 @@ export async function AccountantPaymentDashboard({
                                     </div>
                                     <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
                                         <BookingDetail label="Date" value={booking.date} />
-                                        <BookingDetail label="Time" value={booking.time} />
-                                        <BookingDetail label="Duration" value={booking.duration} />
+                                        <BookingDetail label="Start time" value={booking.startTime} />
+                                        <BookingDetail label="End time" value={booking.endTime} />
                                         <BookingDetail
                                             label="Total amount"
                                             value={currencyFormatter.format(booking.totalAmount)}

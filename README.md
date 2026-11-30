@@ -46,6 +46,16 @@ npm run user:create
 
 Press Enter at the role prompt to use `STAFF`. Accepted roles are `ADMIN`, `STAFF`, and `ACCOUNTANT`. Create an admin account with this script to access `/admin`. The script rejects duplicate usernames and stores passwords as bcrypt hashes.
 
+## Seed local demo data
+
+Run this from the project root to add two sample turfs, grounds, demo users, and paid, partially paid, and unpaid bookings:
+
+```bash
+npm run db:seed
+```
+
+The script uses `DATABASE_URL` from `.env`, reuses its seed records when run again, and refuses to run when `NODE_ENV=production`. The demo accounts are `seed_admin`, `seed_staff_north`, `seed_staff_south`, and `seed_accountant`; their shared password is `Demo12345!`. Use a local development database only, and change these demo passwords before exposing the app.
+
 ## Admin turf management
 
 Sign in as an `ADMIN` user to open `/admin`. The page lists all turfs and their assigned platforms, lets admins create turfs and platforms, and allows assigning each unassigned platform to one turf. Platforms already assigned to a turf are no longer available for reassignment. When creating a staff user from `/admin/create-user`, admins must assign an unassigned turf as that user's managed turf. Staff login tokens include that turf ID, and staff booking lists, booking details, ground options, and booking actions are restricted to it. Staff accounts must sign in again to refresh an existing session after turf assignment.

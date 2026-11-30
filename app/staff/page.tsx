@@ -167,6 +167,8 @@ async function StaffPageContent({
                 name: managedTurf?.name ?? `Turf ${user.turfId}`,
                 address: managedTurf?.address,
                 groundCount: grounds.length,
+                headingLabel: "Your managed turf",
+                description: "This dashboard shows bookings and grounds for your assigned turf.",
             }}
             startDate={startDate}
             endDate={endDate}

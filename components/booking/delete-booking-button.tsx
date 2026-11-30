@@ -8,9 +8,11 @@ import { getApiError } from "@/components/admin/forms/admin-form-utils";
 export function DeleteBookingButton({
     bookingId,
     disabled = false,
+    returnTo = "/staff",
 }: {
     bookingId: number;
     disabled?: boolean;
+    returnTo?: string;
 }) {
     const router = useRouter();
     const [isDeleting, setIsDeleting] = useState(false);
@@ -38,7 +40,7 @@ export function DeleteBookingButton({
                 throw new Error(getApiError(result));
             }
 
-            router.replace("/staff");
+            router.replace(returnTo);
             router.refresh();
         } catch (deleteError) {
             setError(

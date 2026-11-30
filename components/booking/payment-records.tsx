@@ -25,6 +25,7 @@ type PaymentRecordsProps = {
     remainingAmount: number;
     payments: PaymentRecord[];
     isPaid: boolean;
+    canManagePaidBookings?: boolean;
 };
 
 const currencyFormatter = new Intl.NumberFormat("en-IN", {
@@ -39,11 +40,13 @@ export function PaymentRecords({
     remainingAmount,
     payments,
     isPaid,
+    canManagePaidBookings = false,
 }: PaymentRecordsProps) {
     const router = useRouter();
     const [isOpen, setIsOpen] = useState(false);
     const [isRemoving, setIsRemoving] = useState(false);
     const [requestError, setRequestError] = useState("");
+    const canEdit = !isPaid || canManagePaidBookings;
     const {
         register,
         handleSubmit,
@@ -59,6 +62,7 @@ export function PaymentRecords({
             paymentDescription: "",
         },
     });
+    const canRecordPayment = canEdit && remainingAmount > 0;
 
     async function addPayment(values: CreatePaymentFormValues) {
         setRequestError("");
@@ -128,10 +132,10 @@ export function PaymentRecords({
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
                 <h2 className="text-lg font-bold text-slate-900">Payments received</h2>
                 <button
-                    aria-expanded={isOpen && !isPaid}
-                    aria-label={isOpen && !isPaid ? "Close payment form" : "Record payment"}
+                    aria-expanded={isOpen && canRecordPayment}
+                    aria-label={isOpen && canRecordPayment ? "Close payment form" : "Record payment"}
                     className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-indigo-200 text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
-                    disabled={isPaid || isSubmitting || isRemoving}
+                    disabled={!canRecordPayment || isSubmitting || isRemoving}
                     onClick={() => {
                         setIsOpen((open) => !open);
                         setRequestError("");
@@ -140,7 +144,7 @@ export function PaymentRecords({
                     title="Record payment"
                     type="button"
                 >
-                    {isOpen && !isPaid ? (
+                    {isOpen && canRecordPayment ? (
                         <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24">
                             <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
                         </svg>
@@ -167,7 +171,7 @@ export function PaymentRecords({
                 </p>
             ) : null}
 
-            {isOpen && !isPaid ? (
+            {isOpen && canRecordPayment ? (
                 <form
                     className="m-6 space-y-4 rounded-xl bg-slate-50 p-4"
                     noValidate
@@ -259,7 +263,7 @@ export function PaymentRecords({
                             <button
                                 aria-label="Remove payment"
                                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                                disabled={isPaid || isSubmitting || isRemoving}
+                                disabled={!canEdit || isSubmitting || isRemoving}
                                 onClick={() => void removePayment(payment.id)}
                                 title="Remove payment"
                                 type="button"

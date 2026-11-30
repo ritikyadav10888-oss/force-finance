@@ -115,15 +115,15 @@ export async function POST(request: Request) {
             .values({
                 turfId,
                 turfPlatformId: validation.data.turfPlatformId,
-                duration: `${validation.data.duration} hours`,
                 date: validation.data.date,
-                time: validation.data.time,
+                startTime: validation.data.startTime,
+                endTime: validation.data.endTime,
                 userId: user.id,
                 name: validation.data.name,
                 contactNumber: validation.data.contactNumber,
-                groundPrice: validation.data.groundRate,
-                total: Math.round(validation.data.duration * validation.data.groundRate),
+                total: validation.data.total,
                 paymentStatus: "PENDING",
+                platform: validation.data.platform,
             })
             .returning({ id: bookings.id });
 

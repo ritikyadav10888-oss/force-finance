@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { additionalStuffs } from "@/db/model/additionalStuff.model";
 import { bookings } from "@/db/model/booking.model";
-import { getCurrentUser } from "@/lib/auth/current-user";
+import { getBookingAccess } from "@/lib/auth/booking-access";
 
 const addAdditionalItemValidator = z.object({
     name: z.string().trim().min(1, "Enter an item name.").max(100),
@@ -16,20 +16,9 @@ export async function POST(
     request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
-    const user = await getCurrentUser();
+    const { user, turfId, response } = await getBookingAccess();
 
-    if (!user) {
-        return Response.json({ error: "Authentication required." }, { status: 401 });
-    }
-
-    if (user.role !== "STAFF") {
-        return Response.json({ error: "Staff access required." }, { status: 403 });
-    }
-
-    if (user.turfId === null) {
-        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
-    }
-    const turfId = user.turfId;
+    if (response || !user) return response;
 
     const { id } = await params;
     const bookingId = Number(id);
@@ -78,7 +67,7 @@ export async function POST(
                 .where(
                     and(
                         eq(bookings.id, bookingId),
-                        eq(bookings.turfId, turfId),
+                        turfId === null ? undefined : eq(bookings.turfId, turfId),
                     ),
                 )
                 .get();
@@ -87,7 +76,7 @@ export async function POST(
                 return "not-found" as const;
             }
 
-            if ((booking.totalAmountPaid ?? 0) >= booking.total) {
+            if (user.role !== "ADMIN" && (booking.totalAmountPaid ?? 0) >= booking.total) {
                 return "paid" as const;
             }
 
@@ -106,7 +95,7 @@ export async function POST(
                 .where(
                     and(
                         eq(bookings.id, bookingId),
-                        eq(bookings.turfId, turfId),
+                        turfId === null ? undefined : eq(bookings.turfId, turfId),
                     ),
                 )
                 .run();
@@ -120,7 +109,7 @@ export async function POST(
 
         if (added === "paid") {
             return Response.json(
-                { error: "Items cannot be changed after a booking is paid." },
+                { error: "Staff cannot change items after a booking is paid." },
                 { status: 409 },
             );
         }
@@ -140,20 +129,9 @@ export async function DELETE(
     request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
-    const user = await getCurrentUser();
+    const { user, turfId, response } = await getBookingAccess();
 
-    if (!user) {
-        return Response.json({ error: "Authentication required." }, { status: 401 });
-    }
-
-    if (user.role !== "STAFF") {
-        return Response.json({ error: "Staff access required." }, { status: 403 });
-    }
-
-    if (user.turfId === null) {
-        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
-    }
-    const turfId = user.turfId;
+    if (response || !user) return response;
 
     const { id } = await params;
     const bookingId = Number(id);
@@ -191,7 +169,7 @@ export async function DELETE(
                 .where(
                     and(
                         eq(bookings.id, bookingId),
-                        eq(bookings.turfId, turfId),
+                        turfId === null ? undefined : eq(bookings.turfId, turfId),
                     ),
                 )
                 .get();
@@ -200,7 +178,7 @@ export async function DELETE(
                 return "not-found" as const;
             }
 
-            if ((booking.totalAmountPaid ?? 0) >= booking.total) {
+            if (user.role !== "ADMIN" && (booking.totalAmountPaid ?? 0) >= booking.total) {
                 return "paid" as const;
             }
 
@@ -243,7 +221,7 @@ export async function DELETE(
                 .where(
                     and(
                         eq(bookings.id, bookingId),
-                        eq(bookings.turfId, turfId),
+                        turfId === null ? undefined : eq(bookings.turfId, turfId),
                     ),
                 )
                 .run();

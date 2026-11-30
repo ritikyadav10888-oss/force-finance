@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const adminActions = [
+    { href: "/admin/bookings", label: "Bookings" },
     { href: "/admin/create-user", label: "Create User" },
     { href: "/admin/create-turf", label: "Create Turf" },
     { href: "/admin/create-ground", label: "Create Turf Ground" },

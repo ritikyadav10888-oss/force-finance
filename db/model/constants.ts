@@ -14,3 +14,10 @@ export const PAYMENTSTATUS = [
     "PAID",
     "PENDING"
 ] as const
+
+
+export const AVAILABLEPLATFORMS = [
+    "GOUNDS",
+    "PLAYOFFS",
+    "OTHERS",
+] as const

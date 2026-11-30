@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9e6628d4-3dfa-461c-8b5a-484365374e72",
+  "id": "14227afc-f0b9-402e-9965-9903c92a7cf8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "stuff_purchase": {
@@ -80,13 +80,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "duration": {
-          "name": "duration",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "date": {
           "name": "date",
           "type": "text",
@@ -94,8 +87,15 @@
           "notNull": true,
           "autoincrement": false
         },
-        "time": {
-          "name": "time",
+        "start_time": {
+          "name": "start_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "end_time": {
+          "name": "end_time",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -122,13 +122,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "ground_price": {
-          "name": "ground_price",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "total": {
           "name": "total",
           "type": "integer",
@@ -151,6 +144,14 @@
           "notNull": false,
           "autoincrement": false,
           "default": "'PENDING'"
+        },
+        "booking_from": {
+          "name": "booking_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": "'GOUNDS'"
         }
       },
       "indexes": {},

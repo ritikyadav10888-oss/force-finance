@@ -4,30 +4,12 @@ import { z } from "zod";
 import { db } from "@/db";
 import { bookings } from "@/db/model/booking.model";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
-import { getCurrentUser } from "@/lib/auth/current-user";
+import { getBookingAccess } from "@/lib/auth/booking-access";
 import { createPaymentValidator } from "@/validators/payment.validator";
 
 const removePaymentValidator = z.object({
     paymentId: z.number().int().positive(),
 });
-
-async function authorizeStaff() {
-    const user = await getCurrentUser();
-
-    if (!user) {
-        return Response.json({ error: "Authentication required." }, { status: 401 });
-    }
-
-    if (user.role !== "STAFF") {
-        return Response.json({ error: "Staff access required." }, { status: 403 });
-    }
-
-    if (user.turfId === null) {
-        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
-    }
-
-    return user;
-}
 
 async function readJson(request: Request): Promise<unknown | Response> {
     try {
@@ -53,15 +35,9 @@ export async function POST(
     request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
-    const user = await authorizeStaff();
+    const { user, turfId, response } = await getBookingAccess();
 
-    if (user instanceof Response) {
-        return user;
-    }
-    if (user.turfId === null) {
-        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
-    }
-    const turfId = user.turfId;
+    if (response || !user) return response;
 
     const bookingId = parseBookingId((await params).id);
 
@@ -96,7 +72,7 @@ export async function POST(
                 .where(
                     and(
                         eq(bookings.id, bookingId),
-                        eq(bookings.turfId, turfId),
+                        turfId === null ? undefined : eq(bookings.turfId, turfId),
                     ),
                 )
                 .get();
@@ -105,7 +81,7 @@ export async function POST(
                 return "not-found" as const;
             }
 
-            if ((booking.totalAmountPaid ?? 0) >= booking.total) {
+            if (user.role !== "ADMIN" && (booking.totalAmountPaid ?? 0) >= booking.total) {
                 return "paid" as const;
             }
 
@@ -134,7 +110,7 @@ export async function POST(
                 .where(
                     and(
                         eq(bookings.id, bookingId),
-                        eq(bookings.turfId, turfId),
+                        turfId === null ? undefined : eq(bookings.turfId, turfId),
                     ),
                 )
                 .run();
@@ -148,7 +124,7 @@ export async function POST(
 
         if (result === "paid") {
             return Response.json(
-                { error: "Payments cannot be changed after a booking is paid." },
+                { error: "Staff cannot change payments after a booking is paid." },
                 { status: 409 },
             );
         }
@@ -171,15 +147,9 @@ export async function DELETE(
     request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
-    const user = await authorizeStaff();
+    const { user, turfId, response } = await getBookingAccess();
 
-    if (user instanceof Response) {
-        return user;
-    }
-    if (user.turfId === null) {
-        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
-    }
-    const turfId = user.turfId;
+    if (response || !user) return response;
 
     const bookingId = parseBookingId((await params).id);
 
@@ -210,7 +180,7 @@ export async function DELETE(
                 .where(
                     and(
                         eq(bookings.id, bookingId),
-                        eq(bookings.turfId, turfId),
+                        turfId === null ? undefined : eq(bookings.turfId, turfId),
                     ),
                 )
                 .get();
@@ -219,7 +189,7 @@ export async function DELETE(
                 return "not-found" as const;
             }
 
-            if ((booking.totalAmountPaid ?? 0) >= booking.total) {
+            if (user.role !== "ADMIN" && (booking.totalAmountPaid ?? 0) >= booking.total) {
                 return "paid" as const;
             }
 
@@ -262,7 +232,7 @@ export async function DELETE(
                 .where(
                     and(
                         eq(bookings.id, bookingId),
-                        eq(bookings.turfId, turfId),
+                        turfId === null ? undefined : eq(bookings.turfId, turfId),
                     ),
                 )
                 .run();
@@ -276,7 +246,7 @@ export async function DELETE(
 
         if (result === "paid") {
             return Response.json(
-                { error: "Payments cannot be changed after a booking is paid." },
+                { error: "Staff cannot change payments after a booking is paid." },
                 { status: 409 },
             );
         }
