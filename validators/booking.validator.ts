@@ -4,7 +4,9 @@ import { AVAILABLEPLATFORMS } from "@/db/model/constants";
 
 export const createBookingValidator = z.object({
     turfId: z.coerce.number<string>().int().positive("Select a turf."),
-    turfPlatformId: z.coerce.number<string>().int().positive("Select a ground."),
+    turfPlatformIds: z
+        .array(z.coerce.number<string>().int().positive("Select a valid ground."))
+        .min(1, "Select at least one ground."),
     date: z
         .string()
         .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid booking date.")
@@ -37,6 +39,12 @@ export const createBookingValidator = z.object({
     {
         message: "End time must be later than start time.",
         path: ["endTime"],
+    },
+).refine(
+    ({ turfPlatformIds }) => new Set(turfPlatformIds).size === turfPlatformIds.length,
+    {
+        message: "Each ground can only be selected once.",
+        path: ["turfPlatformIds"],
     },
 );
 

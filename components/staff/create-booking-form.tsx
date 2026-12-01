@@ -44,7 +44,7 @@ export function CreateBookingForm() {
         resolver: zodResolver(createBookingValidator),
         defaultValues: {
             turfId: "",
-            turfPlatformId: "",
+            turfPlatformIds: [],
             date: "",
             startTime: "",
             endTime: "",
@@ -187,7 +187,7 @@ export function CreateBookingForm() {
                                 disabled={isLoadingOptions}
                                 onChange={(event) => {
                                     field.onChange(event);
-                                    resetField("turfPlatformId");
+                                    resetField("turfPlatformIds");
                                 }}
                             >
                                 <option value="">{isLoadingOptions ? "Loading turfs..." : "Select a turf"}</option>
@@ -203,31 +203,40 @@ export function CreateBookingForm() {
                 />
 
                 <Controller
-                    name="turfPlatformId"
+                    name="turfPlatformIds"
                     control={control}
                     render={({ field, fieldState: { error } }) => (
-                        <label className="block text-sm font-medium text-slate-700">
-                            Ground
-                            <select
-                                {...field}
-                                className={fieldClassName}
-                                disabled={!selectedTurfId || availableGrounds.length === 0}
-                            >
-                                <option value="">
-                                    {!selectedTurfId
-                                        ? "Select a turf first"
-                                        : availableGrounds.length
-                                            ? "Select a ground"
-                                            : "No grounds for this turf"}
-                                </option>
-                                {availableGrounds.map((ground) => (
-                                    <option key={ground.id} value={ground.id}>
-                                        {ground.name}
-                                    </option>
-                                ))}
-                            </select>
+                        <fieldset className="block text-sm font-medium text-slate-700">
+                            <legend>Grounds</legend>
+                            <div className={`${fieldClassName} space-y-3`}>
+                                {!selectedTurfId ? (
+                                    <p className="text-sm text-slate-500">Select a turf first</p>
+                                ) : availableGrounds.length === 0 ? (
+                                    <p className="text-sm text-slate-500">No grounds for this turf</p>
+                                ) : (
+                                    availableGrounds.map((ground) => (
+                                        <label key={ground.id} className="flex items-center gap-2 font-normal">
+                                            <input
+                                                checked={field.value.includes(String(ground.id))}
+                                                disabled={!selectedTurfId}
+                                                onChange={(event) => {
+                                                    const groundId = String(ground.id);
+                                                    field.onChange(
+                                                        event.target.checked
+                                                            ? [...field.value, groundId]
+                                                            : field.value.filter((id) => id !== groundId),
+                                                    );
+                                                }}
+                                                type="checkbox"
+                                                value={ground.id}
+                                            />
+                                            {ground.name}
+                                        </label>
+                                    ))
+                                )}
+                            </div>
                             {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
-                        </label>
+                        </fieldset>
                     )}
                 />
             </div>

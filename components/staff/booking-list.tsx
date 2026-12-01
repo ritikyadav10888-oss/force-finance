@@ -11,7 +11,6 @@ type Booking = {
     name: string;
     contactNumber: string;
     date: string;
-    groundId: number;
     total: number;
     amountPaid: number;
     turfName?: string | null;
@@ -150,7 +149,7 @@ export function BookingList({
 
     return (
         <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
-            <div className="mx-auto max-w-[90rem] space-y-6">
+            <div className="mx-auto max-w-360 space-y-6">
                 <header>
                     <h1 className="text-3xl font-bold text-slate-900">Bookings</h1>
                     <p className="mt-2 text-slate-600">
@@ -504,10 +503,10 @@ function BookingCard({
                         </p>
                         <h2 className="mt-1 text-lg font-bold text-slate-900">#{booking.id}</h2>
                         {booking.turfName ? (
-                            <p className="mt-1 break-words text-sm text-slate-600">{booking.turfName}</p>
+                            <p className="mt-1 wrap-break-word text-sm text-slate-600">{booking.turfName}</p>
                         ) : null}
                         {booking.groundName ? (
-                            <p className="mt-1 break-words text-sm text-slate-500">
+                            <p className="mt-1 wrap-break-word text-sm text-slate-500">
                                 {booking.groundName}
                             </p>
                         ) : null}
@@ -519,7 +518,7 @@ function BookingCard({
                         <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
                             Name
                         </p>
-                        <p className="mt-0.5 break-words font-semibold text-slate-900">{booking.name}</p>
+                        <p className="mt-0.5 wrap-break-word font-semibold text-slate-900">{booking.name}</p>
                         <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
                             Contact
                         </p>

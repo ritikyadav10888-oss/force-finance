@@ -12,6 +12,7 @@ import { PaymentRecords } from "@/components/booking/payment-records";
 import { db } from "@/db";
 import { additionalStuffs } from "@/db/model/additionalStuff.model";
 import { bookings } from "@/db/model/booking.model";
+import { bookingTurfPlatforms } from "@/db/model/bookingTurfPlatform.model";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
@@ -61,7 +62,6 @@ async function BookingDetails({
         .select({
             id: bookings.id,
             turfId: bookings.turfId,
-            turfPlatformId: bookings.turfPlatformId,
             date: bookings.date,
             startTime: bookings.startTime,
             endTime: bookings.endTime,
@@ -73,12 +73,10 @@ async function BookingDetails({
             platform: bookings.platform,
             turfName: turf.name,
             turfAddress: turf.address,
-            groundName: turfPlatform.name,
             createdBy: users.username,
         })
         .from(bookings)
         .leftJoin(turf, eq(bookings.turfId, turf.id))
-        .leftJoin(turfPlatform, eq(bookings.turfPlatformId, turfPlatform.id))
         .leftJoin(users, eq(bookings.userId, users.id))
         .where(
             and(
@@ -94,7 +92,7 @@ async function BookingDetails({
         notFound();
     }
 
-    const [additionalItems, paymentHistory] = await Promise.all([
+    const [additionalItems, paymentHistory, bookedGrounds] = await Promise.all([
         db
             .select({
                 id: sql<number>`rowid`,
@@ -114,6 +112,12 @@ async function BookingDetails({
             })
             .from(paymentRecords)
             .where(eq(paymentRecords.bookingId, bookingId))
+            .all(),
+        db
+            .select({ id: turfPlatform.id, name: turfPlatform.name })
+            .from(bookingTurfPlatforms)
+            .innerJoin(turfPlatform, eq(bookingTurfPlatforms.turfPlatformId, turfPlatform.id))
+            .where(eq(bookingTurfPlatforms.bookingId, bookingId))
             .all(),
     ]);
 
@@ -207,7 +211,14 @@ async function BookingDetails({
                             label="Turf address"
                             value={booking.turfAddress ?? "Not provided"}
                         />
-                        <Detail label="Ground" value={booking.groundName ?? `Ground #${booking.turfPlatformId}`} />
+                        <Detail
+                            label="Grounds"
+                            value={
+                                bookedGrounds.length
+                                    ? bookedGrounds.map((ground) => ground.name).join(", ")
+                                    : "No grounds recorded"
+                            }
+                        />
                         <Detail label="Date" value={booking.date} />
                         <Detail label="Start time" value={booking.startTime} />
                         <Detail label="End time" value={booking.endTime} />

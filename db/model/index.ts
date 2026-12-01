@@ -1,5 +1,6 @@
 export * from "./user.model"
 export * from "./booking.model"
+export * from "./bookingTurfPlatform.model"
 export * from "./paymentRecords.model"
 export * from "./additionalStuff.model"
 export * from "./turfPlatform.model"

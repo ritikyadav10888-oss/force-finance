@@ -4,6 +4,7 @@ import {
     desc,
     eq,
     gte,
+    inArray,
     like,
     lt,
     lte,
@@ -17,6 +18,7 @@ import { BookingList, type PaymentFilter } from "@/components/staff/booking-list
 import { BookingSummaryCards } from "@/components/booking/booking-summary-cards";
 import { db } from "@/db";
 import { bookings } from "@/db/model/booking.model";
+import { bookingTurfPlatforms } from "@/db/model/bookingTurfPlatform.model";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
@@ -110,7 +112,15 @@ async function StaffPageContent({
     if (startDate) filters.push(gte(bookings.date, startDate));
     if (endDate) filters.push(lte(bookings.date, endDate));
     if (selectedGroundId !== null) {
-        filters.push(eq(bookings.turfPlatformId, selectedGroundId));
+        filters.push(
+            inArray(
+                bookings.id,
+                db
+                    .select({ bookingId: bookingTurfPlatforms.bookingId })
+                    .from(bookingTurfPlatforms)
+                    .where(eq(bookingTurfPlatforms.turfPlatformId, selectedGroundId)),
+            ),
+        );
     }
     if (selectedPlatform !== "ALL") {
         filters.push(eq(bookings.platform, selectedPlatform));
@@ -159,14 +169,11 @@ async function StaffPageContent({
             name: bookings.name,
             contactNumber: bookings.contactNumber,
             date: bookings.date,
-            groundId: bookings.turfPlatformId,
-            groundName: turfPlatform.name,
             total: bookings.total,
             amountPaid: paidAmount,
         })
         .from(bookings)
         .leftJoin(paymentRecords, eq(paymentRecords.bookingId, bookings.id))
-        .leftJoin(turfPlatform, eq(bookings.turfPlatformId, turfPlatform.id))
         .where(filters.length ? and(...filters) : undefined)
         .groupBy(bookings.id)
         .having(paymentCondition)
@@ -174,16 +181,37 @@ async function StaffPageContent({
         .limit(pageSize)
         .offset((page - 1) * pageSize)
         .all();
+    const bookingGrounds = paginatedBookings.length
+        ? await db
+              .select({
+                  bookingId: bookingTurfPlatforms.bookingId,
+                  name: turfPlatform.name,
+              })
+              .from(bookingTurfPlatforms)
+              .innerJoin(turfPlatform, eq(bookingTurfPlatforms.turfPlatformId, turfPlatform.id))
+              .where(inArray(bookingTurfPlatforms.bookingId, paginatedBookings.map(({ id }) => id)))
+              .all()
+        : [];
+    const groundNamesByBooking = new Map<number, string[]>();
+    for (const ground of bookingGrounds) {
+        const names = groundNamesByBooking.get(ground.bookingId) ?? [];
+        names.push(ground.name);
+        groundNamesByBooking.set(ground.bookingId, names);
+    }
+    const bookingsWithGrounds = paginatedBookings.map((booking) => ({
+        ...booking,
+        groundName: groundNamesByBooking.get(booking.id)?.join(", ") ?? null,
+    }));
 
     return (
         <>
             <div className="bg-slate-100 px-4 pt-8 sm:px-6">
-                <div className="mx-auto max-w-6xl">
+                <div className="mx-auto max-w-360">
                     <BookingSummaryCards summary={summary} startDate={startDate} endDate={endDate} />
                 </div>
             </div>
             <BookingList
-                bookings={paginatedBookings}
+                bookings={bookingsWithGrounds}
                 managedTurf={{
                     name: managedTurf?.name ?? `Turf ${user.turfId}`,
                     address: managedTurf?.address,

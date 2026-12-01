@@ -9,7 +9,6 @@ CREATE TABLE `stuff_purchase` (
 CREATE TABLE `bookings` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`turf_id` integer NOT NULL,
-	`turf_platform_id` integer NOT NULL,
 	`date` text NOT NULL,
 	`start_time` text NOT NULL,
 	`end_time` text NOT NULL,
@@ -21,8 +20,15 @@ CREATE TABLE `bookings` (
 	`payment_status` text DEFAULT 'PENDING',
 	`booking_from` text DEFAULT 'GOUNDS',
 	FOREIGN KEY (`turf_id`) REFERENCES `tuf`(`id`) ON UPDATE no action ON DELETE no action,
-	FOREIGN KEY (`turf_platform_id`) REFERENCES `tufPlatform`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE TABLE `booking_turf_platforms` (
+	`booking_id` integer NOT NULL,
+	`turf_platform_id` integer NOT NULL,
+	PRIMARY KEY(`booking_id`, `turf_platform_id`),
+	FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`turf_platform_id`) REFERENCES `tufPlatform`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
 CREATE TABLE `users` (

@@ -1,7 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
 import { bookings } from "@/db/model/booking.model";
+import { bookingTurfPlatforms } from "@/db/model/bookingTurfPlatform.model";
 import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -94,42 +95,56 @@ export async function POST(request: Request) {
         return Response.json({ error: "You can only create bookings for your assigned turf." }, { status: 403 });
     }
 
-    const selectedGround = await db
+    const selectedGrounds = await db
         .select({ id: turfPlatform.id })
         .from(turfPlatform)
         .where(
             and(
-                eq(turfPlatform.id, validation.data.turfPlatformId),
+                inArray(turfPlatform.id, validation.data.turfPlatformIds),
                 eq(turfPlatform.turfId, turfId),
             ),
         )
-        .get();
+        .all();
 
-    if (!selectedGround) {
-        return Response.json({ error: "The selected ground does not belong to that turf." }, { status: 400 });
+    if (selectedGrounds.length !== validation.data.turfPlatformIds.length) {
+        return Response.json({ error: "One or more selected grounds do not belong to that turf." }, { status: 400 });
     }
 
     try {
-        const [booking] = await db
-            .insert(bookings)
-            .values({
-                turfId,
-                turfPlatformId: validation.data.turfPlatformId,
-                date: validation.data.date,
-                startTime: validation.data.startTime,
-                endTime: validation.data.endTime,
-                userId: user.id,
-                name: validation.data.name,
-                contactNumber: validation.data.contactNumber,
-                total: validation.data.total,
-                paymentStatus: "PENDING",
-                platform: validation.data.platform,
-            })
-            .returning({ id: bookings.id });
+        const booking = db.transaction((transaction) => {
+            const [createdBooking] = transaction
+                .insert(bookings)
+                .values({
+                    turfId,
+                    date: validation.data.date,
+                    startTime: validation.data.startTime,
+                    endTime: validation.data.endTime,
+                    userId: user.id,
+                    name: validation.data.name,
+                    contactNumber: validation.data.contactNumber,
+                    total: validation.data.total,
+                    paymentStatus: "PENDING",
+                    platform: validation.data.platform,
+                })
+                .returning({ id: bookings.id })
+                .all();
 
-        if (!booking) {
-            throw new Error("Booking insert returned no row.");
-        }
+            if (!createdBooking) {
+                throw new Error("Booking insert returned no row.");
+            }
+
+            transaction
+                .insert(bookingTurfPlatforms)
+                .values(
+                    validation.data.turfPlatformIds.map((turfPlatformId) => ({
+                        bookingId: createdBooking.id,
+                        turfPlatformId,
+                    })),
+                )
+                .run();
+
+            return createdBooking;
+        });
 
         return Response.json({ booking }, { status: 201 });
     } catch (error) {

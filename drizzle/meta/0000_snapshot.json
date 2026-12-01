@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "14227afc-f0b9-402e-9965-9903c92a7cf8",
+  "id": "d6487d2b-c8ab-446e-b091-1560c1eec363",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "stuff_purchase": {
@@ -68,13 +68,6 @@
         },
         "turf_id": {
           "name": "turf_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "turf_platform_id": {
-          "name": "turf_platform_id",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -169,19 +162,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "bookings_turf_platform_id_tufPlatform_id_fk": {
-          "name": "bookings_turf_platform_id_tufPlatform_id_fk",
-          "tableFrom": "bookings",
-          "tableTo": "tufPlatform",
-          "columnsFrom": [
-            "turf_platform_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "bookings_user_id_users_id_fk": {
           "name": "bookings_user_id_users_id_fk",
           "tableFrom": "bookings",
@@ -197,6 +177,65 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "booking_turf_platforms": {
+      "name": "booking_turf_platforms",
+      "columns": {
+        "booking_id": {
+          "name": "booking_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "turf_platform_id": {
+          "name": "turf_platform_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "booking_turf_platforms_booking_id_bookings_id_fk": {
+          "name": "booking_turf_platforms_booking_id_bookings_id_fk",
+          "tableFrom": "booking_turf_platforms",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "booking_turf_platforms_turf_platform_id_tufPlatform_id_fk": {
+          "name": "booking_turf_platforms_turf_platform_id_tufPlatform_id_fk",
+          "tableFrom": "booking_turf_platforms",
+          "tableTo": "tufPlatform",
+          "columnsFrom": [
+            "turf_platform_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "booking_turf_platforms_booking_id_turf_platform_id_pk": {
+          "columns": [
+            "booking_id",
+            "turf_platform_id"
+          ],
+          "name": "booking_turf_platforms_booking_id_turf_platform_id_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

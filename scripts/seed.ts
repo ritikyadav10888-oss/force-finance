@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../db";
 import { additionalStuffs } from "../db/model/additionalStuff.model";
 import { bookings } from "../db/model/booking.model";
+import { bookingTurfPlatforms } from "../db/model/bookingTurfPlatform.model";
 import { AVAILABLEPLATFORMS, PAYMENTMODE, USER_ROLES } from "../db/model/constants";
 import { paymentRecords } from "../db/model/paymentRecords.model";
 import { turf } from "../db/model/turf.model";
@@ -154,7 +155,6 @@ function getOrCreateBooking(
         .insert(bookings)
         .values({
             turfId: input.turfId,
-            turfPlatformId: input.groundId,
             userId: input.userId,
             name: input.name,
             contactNumber: input.contactNumber,
@@ -170,6 +170,10 @@ function getOrCreateBooking(
         .get();
 
     if (!created) throw new Error(`Failed to create booking for "${input.name}".`);
+    transaction
+        .insert(bookingTurfPlatforms)
+        .values({ bookingId: created.id, turfPlatformId: input.groundId })
+        .run();
     return created.id;
 }
 
