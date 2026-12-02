@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+import { PAYMENTMODE } from "@/db/model/constants";
+
 type AdditionalItemFormProps = {
     bookingId: number;
     isPaid: boolean;
@@ -106,6 +108,8 @@ export function AdditionalItemForm({
 
         const form = event.currentTarget;
         const formData = new FormData(form);
+        const paymentAmount = formData.get("paymentAmount");
+        const hasPayment = typeof paymentAmount === "string" && paymentAmount.trim() !== "";
 
         try {
             const response = await fetch(`/api/booking/${bookingId}/additional-items`, {
@@ -115,6 +119,9 @@ export function AdditionalItemForm({
                     name: formData.get("name"),
                     price: Number(formData.get("price")),
                     quantity: Number(formData.get("quantity")),
+                    paymentAmount,
+                    paymentMode: formData.get("paymentMode"),
+                    paymentDescription: formData.get("paymentDescription"),
                 }),
             });
             const result: unknown = await response.json();
@@ -132,7 +139,11 @@ export function AdditionalItemForm({
 
             form.reset();
             setIsOpen(false);
-            setMessage("Item added and booking total updated.");
+            setMessage(
+                hasPayment
+                    ? "Item added, payment recorded, and booking total updated."
+                    : "Item added and booking total updated.",
+            );
             router.refresh();
         } catch (submitError) {
             setError(
@@ -220,6 +231,52 @@ export function AdditionalItemForm({
                             />
                         </label>
                     </div>
+                    <fieldset className="mt-6 space-y-2">
+                        <legend className="text-sm font-semibold text-slate-700">
+                            Payment received (optional)
+                        </legend>
+                        <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
+                            <p className="text-xs text-slate-500">
+                                Leave the amount blank if no payment was received.
+                            </p>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <label className="text-sm font-medium text-slate-700">
+                                    Amount paid (₹)
+                                    <input
+                                        autoComplete="off"
+                                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                                        max={1_000_000}
+                                        min={1}
+                                        name="paymentAmount"
+                                        step={1}
+                                        type="number"
+                                    />
+                                </label>
+                                <label className="text-sm font-medium text-slate-700">
+                                    Payment mode
+                                    <select
+                                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                                        defaultValue="CASH"
+                                        name="paymentMode"
+                                    >
+                                        {PAYMENTMODE.map((mode) => (
+                                            <option key={mode} value={mode}>
+                                                {mode === "UPI" ? "UPI" : "Cash"}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                                    Payment description (optional)
+                                    <input
+                                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                                        maxLength={500}
+                                        name="paymentDescription"
+                                    />
+                                </label>
+                            </div>
+                        </div>
+                    </fieldset>
                     <button
                         className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={isSubmitting}

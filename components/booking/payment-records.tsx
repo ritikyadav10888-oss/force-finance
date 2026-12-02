@@ -173,7 +173,7 @@ export function PaymentRecords({
 
             {isOpen && canRecordPayment ? (
                 <form
-                    className="m-6 space-y-4 rounded-xl bg-slate-50 p-4"
+                    className="mx-6 mb-6 mt-8 space-y-4 rounded-xl bg-slate-50 p-4"
                     noValidate
                     onSubmit={handleSubmit(addPayment)}
                 >
@@ -251,33 +251,36 @@ export function PaymentRecords({
                             key={payment.id}
                         >
                             <div>
-                                <p className="font-medium text-slate-900">
-                                    {payment.paymentMode} · {payment.amount > 0
-                                        ? currencyFormatter.format(payment.amount)
-                                        : "Amount not recorded"}
-                                </p>
+                                <p className="font-medium text-slate-900">{payment.paymentMode}</p>
                                 <p className="mt-1 text-sm text-slate-500">
                                     {payment.paymentDescription || "No description"}
                                 </p>
                             </div>
-                            <button
-                                aria-label="Remove payment"
-                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                                disabled={!canEdit || isSubmitting || isRemoving}
-                                onClick={() => void removePayment(payment.id)}
-                                title="Remove payment"
-                                type="button"
-                            >
-                                <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-                                    <path
-                                        d="M4 7h16m-10 4v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"
-                                        stroke="currentColor"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        strokeWidth="1.8"
-                                    />
-                                </svg>
-                            </button>
+                            <div className="flex items-center gap-4">
+                                <p className="font-semibold text-slate-900">
+                                    {payment.amount > 0
+                                        ? currencyFormatter.format(payment.amount)
+                                        : "Amount not recorded"}
+                                </p>
+                                <button
+                                    aria-label="Remove payment"
+                                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                    disabled={!canEdit || isSubmitting || isRemoving}
+                                    onClick={() => void removePayment(payment.id)}
+                                    title="Remove payment"
+                                    type="button"
+                                >
+                                    <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+                                        <path
+                                            d="M4 7h16m-10 4v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"
+                                            stroke="currentColor"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            strokeWidth="1.8"
+                                        />
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
                     ))}
                 </div>

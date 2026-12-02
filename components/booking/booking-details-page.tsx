@@ -231,7 +231,7 @@ async function BookingDetails({
                     </dl>
                 </section>
 
-                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <section className="mb-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <AdditionalItemForm
                         bookingId={booking.id}
                         isPaid={isPaid}
