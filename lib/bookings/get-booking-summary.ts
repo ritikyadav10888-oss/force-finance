@@ -2,6 +2,7 @@ import { and, eq, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import { bookings } from "@/db/model/booking.model";
+import { bookingTurfPlatforms } from "@/db/model/bookingTurfPlatform.model";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
 
 export type BookingSummary = {
@@ -18,12 +19,18 @@ export async function getBookingSummary(
     const paidAmount = sql<number>`coalesce(sum(${paymentRecords.amount}), 0)`;
     const bookedMinutes = sql<number>`(
         (
-            cast(substr(${bookings.endTime}, 1, 2) as integer) * 60
-            + cast(substr(${bookings.endTime}, 4, 2) as integer)
-            - cast(substr(${bookings.startTime}, 1, 2) as integer) * 60
-            - cast(substr(${bookings.startTime}, 4, 2) as integer)
-            + 1440
-        ) % 1440
+            (
+                cast(substr(${bookings.endTime}, 1, 2) as integer) * 60
+                + cast(substr(${bookings.endTime}, 4, 2) as integer)
+                - cast(substr(${bookings.startTime}, 1, 2) as integer) * 60
+                - cast(substr(${bookings.startTime}, 4, 2) as integer)
+                + 1440
+            ) % 1440
+        ) * (
+            select count(*)
+            from ${bookingTurfPlatforms}
+            where ${bookingTurfPlatforms.bookingId} = ${bookings.id}
+        )
     )`;
 
     const perBooking = db

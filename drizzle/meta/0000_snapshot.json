@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d6487d2b-c8ab-446e-b091-1560c1eec363",
+  "id": "cc3bfc07-0da0-441d-aedf-a3684fbe2a21",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "stuff_purchase": {
@@ -70,7 +70,7 @@
           "name": "turf_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "date": {
@@ -159,7 +159,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "bookings_user_id_users_id_fk": {
@@ -194,7 +194,7 @@
           "name": "turf_platform_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         }
       },
@@ -223,7 +223,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -392,6 +392,14 @@
           "notNull": true,
           "autoincrement": false
         },
+        "platform_type": {
+          "name": "platform_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'CRICKET'"
+        },
         "turf_id": {
           "name": "turf_id",
           "type": "integer",
@@ -412,7 +420,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

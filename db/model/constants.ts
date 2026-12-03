@@ -26,3 +26,9 @@ export const AVAILABLEPLATFORMS = [
     "CRICK BUDDY",
     "KHELO MORE",
 ] as const
+
+export const TURFPLATFORMTYPE = [
+    "PICKLEBALL",
+    "CRICKET",
+    "BATMINTON"
+] as const

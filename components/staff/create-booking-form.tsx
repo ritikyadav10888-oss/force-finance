@@ -10,7 +10,9 @@ import {
     type CreateBookingFormValues,
 } from "@/validators/booking.validator";
 import { getApiError, isRecord } from "@/components/admin/forms/admin-form-utils";
-import { AVAILABLEPLATFORMS } from "@/db/model/constants";
+import { AVAILABLEPLATFORMS, TURFPLATFORMTYPE } from "@/db/model/constants";
+import { icons } from "@/constants/icons";
+import Image from "next/image";
 
 type TurfOption = {
     id: number;
@@ -21,7 +23,24 @@ type GroundOption = {
     id: number;
     name: string;
     turfId: number | null;
+    platformType: (typeof TURFPLATFORMTYPE)[number];
 };
+
+function isTurfPlatformType(value: unknown): value is (typeof TURFPLATFORMTYPE)[number] {
+    return typeof value === "string" && TURFPLATFORMTYPE.some((type) => type === value);
+}
+
+const groundTypeIcons = {
+    PICKLEBALL: icons.pickelBallIcon,
+    CRICKET: icons.cricketIcon,
+    BATMINTON: icons.batmintonIcon,
+} satisfies Record<(typeof TURFPLATFORMTYPE)[number], typeof icons.cricketIcon>;
+
+const groundTypeLabels = {
+    PICKLEBALL: "Pickleball",
+    CRICKET: "Cricket",
+    BATMINTON: "Badminton",
+} satisfies Record<(typeof TURFPLATFORMTYPE)[number], string>;
 
 const fieldClassName =
     "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
@@ -98,7 +117,8 @@ export function CreateBookingForm() {
                         !isRecord(item) ||
                         typeof item.id !== "number" ||
                         typeof item.name !== "string" ||
-                        (typeof item.turfId !== "number" && item.turfId !== null)
+                        (typeof item.turfId !== "number" && item.turfId !== null) ||
+                        !isTurfPlatformType(item.platformType)
                     ) {
                         throw new Error("The server returned an invalid ground.");
                     }
@@ -107,6 +127,7 @@ export function CreateBookingForm() {
                         id: item.id,
                         name: item.name,
                         turfId: item.turfId,
+                        platformType: item.platformType,
                     });
                 }
 
@@ -159,7 +180,7 @@ export function CreateBookingForm() {
 
     return (
         <form
-            className="space-y-5 rounded-2xl bg-white p-6 shadow-sm"
+            className="space-y-4 rounded-2xl bg-white p-4 shadow-sm sm:space-y-5 sm:p-6"
             onSubmit={handleSubmit(onSubmit)}
             noValidate
         >
@@ -174,7 +195,7 @@ export function CreateBookingForm() {
                 </p>
             )}
 
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
                 <Controller
                     name="turfId"
                     control={control}
@@ -206,42 +227,97 @@ export function CreateBookingForm() {
                     name="turfPlatformIds"
                     control={control}
                     render={({ field, fieldState: { error } }) => (
-                        <fieldset className="block text-sm font-medium text-slate-700">
-                            <legend>Grounds</legend>
-                            <div className={`${fieldClassName} space-y-3`}>
+                        <fieldset className="block min-w-0 text-sm font-medium text-slate-700">
+                            <legend className="font-semibold">Choose grounds</legend>
+                            <p className="mt-1 text-xs font-normal text-slate-500">
+                                Select one or more grounds for this booking.
+                            </p>
+                            <div className="mt-3">
                                 {!selectedTurfId ? (
-                                    <p className="text-sm text-slate-500">Select a turf first</p>
+                                    <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm font-normal text-slate-500">
+                                        Select a turf to see its available grounds.
+                                    </p>
                                 ) : availableGrounds.length === 0 ? (
-                                    <p className="text-sm text-slate-500">No grounds for this turf</p>
+                                    <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm font-normal text-slate-500">
+                                        No grounds are available for this turf yet.
+                                    </p>
                                 ) : (
-                                    availableGrounds.map((ground) => (
-                                        <label key={ground.id} className="flex items-center gap-2 font-normal">
-                                            <input
-                                                checked={field.value.includes(String(ground.id))}
-                                                disabled={!selectedTurfId}
-                                                onChange={(event) => {
-                                                    const groundId = String(ground.id);
-                                                    field.onChange(
-                                                        event.target.checked
-                                                            ? [...field.value, groundId]
-                                                            : field.value.filter((id) => id !== groundId),
-                                                    );
-                                                }}
-                                                type="checkbox"
-                                                value={ground.id}
-                                            />
-                                            {ground.name}
-                                        </label>
-                                    ))
+                                    <div className="flex flex-wrap gap-2">
+                                        {availableGrounds.map((ground) => {
+                                            const groundId = String(ground.id);
+                                            const isSelected = field.value.includes(groundId);
+
+                                            return (
+                                                <label
+                                                    key={ground.id}
+                                                    className="group relative w-fit max-w-40 cursor-pointer"
+                                                >
+                                                    <input
+                                                        checked={isSelected}
+                                                        className="peer sr-only"
+                                                        onChange={(event) => {
+                                                            field.onChange(
+                                                                event.target.checked
+                                                                    ? [...field.value, groundId]
+                                                                    : field.value.filter((id) => id !== groundId),
+                                                            );
+                                                        }}
+                                                        type="checkbox"
+                                                        value={ground.id}
+                                                    />
+                                                    <span className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white p-1.5 pr-7 transition group-hover:border-indigo-300 group-hover:bg-indigo-50/40 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 peer-focus-visible:ring-offset-2">
+                                                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-100">
+                                                            <Image
+                                                                src={groundTypeIcons[ground.platformType]}
+                                                                alt=""
+                                                                className="h-5 w-5 object-contain"
+                                                            />
+                                                        </span>
+                                                        <span className="min-w-0 flex-1">
+                                                            <span className="block truncate text-xs font-semibold text-slate-900">
+                                                                {ground.name}
+                                                            </span>
+                                                            <span className="mt-0.5 block truncate text-[10px] font-normal text-slate-500">
+                                                                {groundTypeLabels[ground.platformType]}
+                                                            </span>
+                                                        </span>
+                                                    </span>
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="absolute right-1.5 top-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-slate-300 text-transparent transition peer-checked:border-indigo-600 peer-checked:bg-indigo-600 peer-checked:text-white"
+                                                    >
+                                                        <svg
+                                                            className="h-2 w-2"
+                                                            fill="none"
+                                                            viewBox="0 0 16 16"
+                                                        >
+                                                            <path
+                                                                d="m3.5 8 3 3 6-6"
+                                                                stroke="currentColor"
+                                                                strokeLinecap="round"
+                                                                strokeLinejoin="round"
+                                                                strokeWidth="2"
+                                                            />
+                                                        </svg>
+                                                    </span>
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
                                 )}
                             </div>
+                            {availableGrounds.length > 0 && selectedTurfId && (
+                                <p aria-live="polite" className="mt-2 text-xs font-normal text-slate-500">
+                                    {field.value.length} of {availableGrounds.length} selected
+                                </p>
+                            )}
                             {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
                         </fieldset>
                     )}
                 />
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
                 <Controller
                     name="name"
                     control={control}
@@ -266,7 +342,7 @@ export function CreateBookingForm() {
                 />
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
                 <Controller
                     name="date"
                     control={control}
@@ -300,7 +376,7 @@ export function CreateBookingForm() {
                 />
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
                 <Controller
                     name="startTime"
                     control={control}

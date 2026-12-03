@@ -58,7 +58,7 @@ The script uses `DATABASE_URL` from `.env`, reuses its seed records when run aga
 
 ## Admin turf management
 
-Sign in as an `ADMIN` user to open `/admin`. The page lists all turfs and their assigned platforms, lets admins create turfs and platforms, and allows assigning each unassigned platform to one turf. Platforms already assigned to a turf are no longer available for reassignment. When creating a staff user from `/admin/create-user`, admins must assign an unassigned turf as that user's managed turf. Staff login tokens include that turf ID, and staff booking lists, booking details, ground options, and booking actions are restricted to it. Staff accounts must sign in again to refresh an existing session after turf assignment.
+Sign in as an `ADMIN` user to open `/admin`. The turf and ground creation pages list their existing records and let admins edit or delete them. Deleting a turf also deletes its grounds; affected bookings are retained with their turf and ground links cleared. Deleting a ground clears only its booking links. Admins can also assign unassigned platforms to a turf. When creating a staff user from `/admin/create-user`, admins must assign an unassigned turf as that user's managed turf. Staff login tokens include that turf ID, and staff booking lists, booking details, ground options, and booking actions are restricted to it. Staff accounts must sign in again to refresh an existing session after turf assignment.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

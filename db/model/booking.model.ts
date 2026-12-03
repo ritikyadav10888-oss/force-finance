@@ -9,7 +9,7 @@ import { PAYMENTSTATUS, AVAILABLEPLATFORMS } from "./constants";
 
 export const bookings = sqliteTable("bookings", {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    turfId: integer("turf_id").notNull().references(() => turf.id),
+    turfId: integer("turf_id").references(() => turf.id, { onDelete: "set null" }),
     date: text().notNull(),
     startTime: text("start_time").notNull(),
     endTime: text("end_time").notNull(),

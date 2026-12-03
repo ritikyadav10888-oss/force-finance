@@ -22,5 +22,6 @@ if (!globalForSqlite.sqlite) {
     sqlite.pragma("journal_mode = WAL");
     globalForSqlite.sqlite = sqlite;
 }
+sqlite.pragma("foreign_keys = ON");
 
 export const db = drizzle(sqlite, { schema });

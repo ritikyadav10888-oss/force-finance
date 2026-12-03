@@ -14,8 +14,7 @@ export const bookingTurfPlatforms = sqliteTable(
             .notNull()
             .references(() => bookings.id, { onDelete: "cascade" }),
         turfPlatformId: integer("turf_platform_id")
-            .notNull()
-            .references(() => turfPlatform.id),
+            .references(() => turfPlatform.id, { onDelete: "set null" }),
     },
     (table) => [primaryKey({ columns: [table.bookingId, table.turfPlatformId] })],
 );

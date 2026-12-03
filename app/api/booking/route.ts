@@ -51,6 +51,7 @@ export async function GET() {
             .select({
                 id: turfPlatform.id,
                 name: turfPlatform.name,
+                platformType: turfPlatform.platformType,
                 turfId: turfPlatform.turfId,
             })
             .from(turfPlatform)

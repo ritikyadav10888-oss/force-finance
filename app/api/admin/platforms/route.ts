@@ -28,7 +28,7 @@ export async function POST(request: Request) {
 
     if (!validation.success) {
         return Response.json(
-            { error: "Enter a ground name and select a turf." },
+            { error: "Enter a ground name, select a turf, and choose a ground type." },
             { status: 400 },
         );
     }
@@ -64,7 +64,11 @@ export async function POST(request: Request) {
 
         const [createdPlatform] = await db
             .insert(turfPlatform)
-            .values({ name: validation.data.name, turfId: validation.data.turfId })
+            .values({
+                name: validation.data.name,
+                platformType: validation.data.platformType,
+                turfId: validation.data.turfId,
+            })
             .returning();
 
         if (!createdPlatform) {

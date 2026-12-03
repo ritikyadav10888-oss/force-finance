@@ -116,7 +116,7 @@ async function BookingDetails({
         db
             .select({ id: turfPlatform.id, name: turfPlatform.name })
             .from(bookingTurfPlatforms)
-            .innerJoin(turfPlatform, eq(bookingTurfPlatforms.turfPlatformId, turfPlatform.id))
+            .leftJoin(turfPlatform, eq(bookingTurfPlatforms.turfPlatformId, turfPlatform.id))
             .where(eq(bookingTurfPlatforms.bookingId, bookingId))
             .all(),
     ]);
@@ -129,9 +129,10 @@ async function BookingDetails({
     const totalAmountPaid = booking.totalAmountPaid ?? 0;
     const totalAmountToPay = Math.max(0, booking.total - totalAmountPaid);
     const isPaid = totalAmountToPay === 0;
-    const durationMinutes =
+    const durationPerGroundMinutes =
         (timeToMinutes(booking.endTime) - timeToMinutes(booking.startTime) + 24 * 60) %
         (24 * 60);
+    const durationMinutes = durationPerGroundMinutes * bookedGrounds.length;
     const durationHours = Math.floor(durationMinutes / 60);
     const remainingDurationMinutes = durationMinutes % 60;
     const durationLabel = [
@@ -142,6 +143,11 @@ async function BookingDetails({
     ]
         .filter(Boolean)
         .join(" ") || "0 minutes";
+    const durationWithGroundCount =
+        `${durationLabel} · ${bookedGrounds.length} ${bookedGrounds.length === 1 ? "ground" : "grounds"}`;
+    const bookedGroundNames = bookedGrounds
+        .map((ground) => ground.name)
+        .filter((name): name is string => name !== null);
 
     return (
         <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
@@ -205,24 +211,29 @@ async function BookingDetails({
                         <h2 className="text-lg font-bold text-slate-900">Session</h2>
                     </div>
                     <dl className="grid gap-x-8 gap-y-5 px-6 py-6 sm:grid-cols-3">
-                        <Detail label="Turf" value={booking.turfName ?? `Turf #${booking.turfId}`} />
                         <Detail
-                            className="sm:col-span-2"
+                            label="Turf"
+                            value={
+                                booking.turfName ??
+                                (booking.turfId === null ? "Turf deleted" : `Turf #${booking.turfId}`)
+                            }
+                        />
+                        <Detail
                             label="Turf address"
                             value={booking.turfAddress ?? "Not provided"}
                         />
                         <Detail
                             label="Grounds"
                             value={
-                                bookedGrounds.length
-                                    ? bookedGrounds.map((ground) => ground.name).join(", ")
+                                bookedGroundNames.length
+                                    ? bookedGroundNames.join(", ")
                                     : "No grounds recorded"
                             }
                         />
                         <Detail label="Date" value={booking.date} />
                         <Detail label="Start time" value={booking.startTime} />
                         <Detail label="End time" value={booking.endTime} />
-                        <Detail label="Duration" value={durationLabel} />
+                        <Detail label="Total duration" value={durationWithGroundCount} />
                         <Detail label="Booking platform" value={booking.platform ?? "GOUNDS"} />
                         <Detail
                             label="Total price (Turf Charges)"
