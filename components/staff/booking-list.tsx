@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useTransition, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
 
 import { AVAILABLEPLATFORMS } from "@/db/model/constants";
 
@@ -46,7 +46,7 @@ export function BookingList({
     search,
     startDate,
     endDate,
-    selectedGroundId,
+    selectedGroundIds,
     selectedPlatform,
     paymentFilter,
     page,
@@ -62,7 +62,7 @@ export function BookingList({
     search: string;
     startDate: string;
     endDate: string;
-    selectedGroundId: number | null;
+    selectedGroundIds: number[];
     selectedPlatform: (typeof AVAILABLEPLATFORMS)[number] | "ALL";
     paymentFilter: PaymentFilter;
     page: number;
@@ -78,11 +78,19 @@ export function BookingList({
 
     function navigateWithFilters(form: HTMLFormElement) {
         const params = new URLSearchParams();
-        new FormData(form).forEach((value, key) => {
-            if (typeof value === "string" && value !== "") {
+        const formData = new FormData(form);
+        formData.forEach((value, key) => {
+            if (key !== "ground" && typeof value === "string" && value !== "") {
                 params.set(key, value);
             }
         });
+        // Several grounds can be ticked at once; send them as one comma-separated value.
+        const groundIds = formData
+            .getAll("ground")
+            .filter((value): value is string => typeof value === "string" && value !== "");
+        if (groundIds.length > 0) {
+            params.set("ground", groundIds.join(","));
+        }
 
         const query = params.toString();
         startTransition(() => {
@@ -124,7 +132,7 @@ export function BookingList({
         if (search) params.set("search", search);
         if (startDate) params.set("startDate", startDate);
         if (endDate) params.set("endDate", endDate);
-        if (selectedGroundId !== null) params.set("ground", String(selectedGroundId));
+        if (selectedGroundIds.length > 0) params.set("ground", selectedGroundIds.join(","));
         if (selectedPlatform !== "ALL") params.set("platform", selectedPlatform);
         if (paymentFilter !== "ALL") params.set("payment", paymentFilter);
         params.set("limit", String(pageSize));
@@ -196,27 +204,11 @@ export function BookingList({
                 >
                     <input name="limit" type="hidden" value={pageSize} />
                     <input name="page" type="hidden" value="1" />
-                    <div>
-                        <label
-                            className="mb-1.5 block text-sm font-medium text-slate-700"
-                            htmlFor="ground-filter"
-                        >
-                            Turf ground
-                        </label>
-                        <select
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:min-w-40"
-                            id="ground-filter"
-                            name="ground"
-                            defaultValue={selectedGroundId ?? ""}
-                        >
-                            <option value="">All grounds</option>
-                            {grounds.map((ground) => (
-                                <option key={ground.id} value={ground.id}>
-                                    {ground.turfName ? `${ground.turfName} · ${ground.name}` : ground.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                    <GroundFilter
+                        grounds={grounds}
+                        selectedGroundIds={selectedGroundIds}
+                        onClear={navigateWithFilters}
+                    />
                     <div>
                         <label
                             className="mb-1.5 block text-sm font-medium text-slate-700"
@@ -282,8 +274,8 @@ export function BookingList({
                             <option value="ALL">All platforms</option>
                             {AVAILABLEPLATFORMS.map((platform) => (
                                 <option key={platform} value={platform}>
-                                    {platform === "GOUNDS"
-                                        ? "Gounds"
+                                    {platform === "GROUNDS"
+                                        ? "Grounds"
                                         : platform.charAt(0) + platform.slice(1).toLowerCase()}
                                 </option>
                             ))}
@@ -346,8 +338,8 @@ export function BookingList({
                         {search && <input name="search" type="hidden" value={search} />}
                         {startDate && <input name="startDate" type="hidden" value={startDate} />}
                         {endDate && <input name="endDate" type="hidden" value={endDate} />}
-                        {selectedGroundId !== null && (
-                            <input name="ground" type="hidden" value={selectedGroundId} />
+                        {selectedGroundIds.length > 0 && (
+                            <input name="ground" type="hidden" value={selectedGroundIds.join(",")} />
                         )}
                         {selectedPlatform !== "ALL" && (
                             <input name="platform" type="hidden" value={selectedPlatform} />
@@ -449,6 +441,142 @@ export function BookingList({
                 </div>
             </div>
         </main>
+    );
+}
+
+function groundLabel(ground: Ground): string {
+    return ground.turfName ? `${ground.turfName} · ${ground.name}` : ground.name;
+}
+
+/**
+ * Dropdown of checkboxes named "ground" so several grounds can be picked at once.
+ * Ticking a box bubbles a change event to the surrounding filter form, which re-runs the search.
+ */
+function GroundFilter({
+    grounds,
+    selectedGroundIds,
+    onClear,
+}: {
+    grounds: Ground[];
+    selectedGroundIds: number[];
+    onClear: (form: HTMLFormElement) => void;
+}) {
+    const [isOpen, setIsOpen] = useState(false);
+    const [checkedIds, setCheckedIds] = useState(selectedGroundIds);
+    const [syncedKey, setSyncedKey] = useState(selectedGroundIds.join(","));
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    // Follow the URL when it changes from elsewhere (e.g. "Clear filters" or back button).
+    const selectedKey = selectedGroundIds.join(",");
+    if (selectedKey !== syncedKey) {
+        setSyncedKey(selectedKey);
+        setCheckedIds(selectedGroundIds);
+    }
+
+    useEffect(() => {
+        if (!isOpen) {
+            return;
+        }
+
+        function handlePointerDown(event: PointerEvent) {
+            if (!containerRef.current?.contains(event.target as Node)) {
+                setIsOpen(false);
+            }
+        }
+
+        function handleKeyDown(event: KeyboardEvent) {
+            if (event.key === "Escape") {
+                setIsOpen(false);
+            }
+        }
+
+        document.addEventListener("pointerdown", handlePointerDown);
+        document.addEventListener("keydown", handleKeyDown);
+        return () => {
+            document.removeEventListener("pointerdown", handlePointerDown);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [isOpen]);
+
+    const checkedGrounds = grounds.filter((ground) => checkedIds.includes(ground.id));
+    const summary =
+        checkedGrounds.length === 0
+            ? "All grounds"
+            : checkedGrounds.length <= 2
+              ? checkedGrounds.map(groundLabel).join(", ")
+              : `${checkedGrounds.length} grounds selected`;
+
+    return (
+        <div className="relative" ref={containerRef}>
+            <span className="mb-1.5 block text-sm font-medium text-slate-700" id="ground-filter-label">
+                Turf ground
+            </span>
+            <button
+                aria-expanded={isOpen}
+                aria-haspopup="true"
+                aria-labelledby="ground-filter-label ground-filter-summary"
+                className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-left text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:min-w-48"
+                onClick={() => setIsOpen((open) => !open)}
+                type="button"
+            >
+                <span className="truncate" id="ground-filter-summary">{summary}</span>
+                <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" fill="none" viewBox="0 0 16 16">
+                    <path d="m4 6 4 4 4-4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+                </svg>
+            </button>
+            {/* Kept mounted while closed so the ticked grounds stay part of the form. */}
+            <div
+                className={`absolute left-0 z-20 mt-1 w-full min-w-60 rounded-lg border border-slate-200 bg-white p-2 shadow-lg ${isOpen ? "" : "hidden"}`}
+            >
+                <div className="flex items-center justify-between px-1 pb-2">
+                    <span className="text-xs text-slate-500">
+                        {checkedIds.length === 0 ? "Showing all grounds" : `${checkedIds.length} selected`}
+                    </span>
+                    <button
+                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 disabled:cursor-not-allowed disabled:text-slate-400"
+                        disabled={checkedIds.length === 0}
+                        onClick={(event) => {
+                            const form = event.currentTarget.form;
+                            if (!form) return;
+                            form.querySelectorAll<HTMLInputElement>('input[type="checkbox"][name="ground"]').forEach((input) => {
+                                input.checked = false;
+                            });
+                            setCheckedIds([]);
+                            onClear(form);
+                        }}
+                        type="button"
+                    >
+                        Clear
+                    </button>
+                </div>
+                {grounds.length === 0 ? (
+                    <p className="px-1 py-2 text-sm text-slate-500">No grounds yet.</p>
+                ) : (
+                    <ul className="max-h-72 space-y-0.5 overflow-y-auto">
+                        {grounds.map((ground) => (
+                            <li key={ground.id}>
+                                <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-800 hover:bg-indigo-50">
+                                    <input
+                                        checked={checkedIds.includes(ground.id)}
+                                        className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                        name="ground"
+                                        onChange={(event) => {
+                                            const { checked } = event.target;
+                                            setCheckedIds((ids) =>
+                                                checked ? [...ids, ground.id] : ids.filter((id) => id !== ground.id),
+                                            );
+                                        }}
+                                        type="checkbox"
+                                        value={ground.id}
+                                    />
+                                    {groundLabel(ground)}
+                                </label>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+        </div>
     );
 }
 

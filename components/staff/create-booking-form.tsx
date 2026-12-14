@@ -26,6 +26,23 @@ type GroundOption = {
     platformType: (typeof TURFPLATFORMTYPE)[number];
 };
 
+type BusySlot = {
+    turfPlatformId: number;
+    startTime: string;
+    endTime: string;
+};
+
+function isBusySlot(value: unknown): value is BusySlot {
+    return (
+        isRecord(value) &&
+        typeof value.turfPlatformId === "number" &&
+        typeof value.startTime === "string" &&
+        typeof value.endTime === "string"
+    );
+}
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 function isTurfPlatformType(value: unknown): value is (typeof TURFPLATFORMTYPE)[number] {
     return typeof value === "string" && TURFPLATFORMTYPE.some((type) => type === value);
 }
@@ -34,12 +51,14 @@ const groundTypeIcons = {
     PICKLEBALL: icons.pickelBallIcon,
     CRICKET: icons.cricketIcon,
     BATMINTON: icons.batmintonIcon,
+    FOOTBALL: icons.footballIcon,
 } satisfies Record<(typeof TURFPLATFORMTYPE)[number], typeof icons.cricketIcon>;
 
 const groundTypeLabels = {
     PICKLEBALL: "Pickleball",
     CRICKET: "Cricket",
     BATMINTON: "Badminton",
+    FOOTBALL: "Football",
 } satisfies Record<(typeof TURFPLATFORMTYPE)[number], string>;
 
 const fieldClassName =
@@ -76,9 +95,54 @@ export function CreateBookingForm() {
 
     const selectedTurfId = useWatch({ control, name: "turfId" });
     const totalPrice = useWatch({ control, name: "total" });
+    const selectedDate = useWatch({ control, name: "date" });
+    const startTime = useWatch({ control, name: "startTime" });
+    const endTime = useWatch({ control, name: "endTime" });
+    const [busySlots, setBusySlots] = useState<{ date: string; slots: BusySlot[] }>({ date: "", slots: [] });
     const availableGrounds = grounds.filter(
         (ground) => ground.turfId === Number(selectedTurfId),
     );
+
+    const hasValidTimeRange =
+        TIME_PATTERN.test(startTime) && TIME_PATTERN.test(endTime) && startTime < endTime;
+    const slotsForDate = busySlots.date === selectedDate ? busySlots.slots : [];
+
+    // The booking that clashes with the chosen time on this ground, if any.
+    function findClash(groundId: number): BusySlot | undefined {
+        if (!hasValidTimeRange) {
+            return undefined;
+        }
+
+        return slotsForDate.find(
+            (slot) =>
+                slot.turfPlatformId === groundId &&
+                slot.startTime < endTime &&
+                startTime < slot.endTime,
+        );
+    }
+
+    const bookedCount = availableGrounds.filter((ground) => findClash(ground.id)).length;
+
+    useEffect(() => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
+            return;
+        }
+
+        const controller = new AbortController();
+
+        fetch(`/api/booking?date=${encodeURIComponent(selectedDate)}`, { signal: controller.signal })
+            .then((response) => response.json())
+            .then((result: unknown) => {
+                if (isRecord(result) && Array.isArray(result.busy)) {
+                    setBusySlots({ date: selectedDate, slots: result.busy.filter(isBusySlot) });
+                }
+            })
+            .catch(() => {
+                // Availability is a convenience; the server still refuses double bookings.
+            });
+
+        return () => controller.abort();
+    }, [selectedDate]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -231,6 +295,7 @@ export function CreateBookingForm() {
                             <legend className="font-semibold">Choose grounds</legend>
                             <p className="mt-1 text-xs font-normal text-slate-500">
                                 Select one or more grounds for this booking.
+                                {!hasValidTimeRange && " Pick the date and time to see which grounds are free."}
                             </p>
                             <div className="mt-3">
                                 {!selectedTurfId ? (
@@ -246,15 +311,18 @@ export function CreateBookingForm() {
                                         {availableGrounds.map((ground) => {
                                             const groundId = String(ground.id);
                                             const isSelected = field.value.includes(groundId);
+                                            const clash = findClash(ground.id);
 
                                             return (
                                                 <label
                                                     key={ground.id}
-                                                    className="group relative w-fit max-w-40 cursor-pointer"
+                                                    className={`group relative w-fit max-w-40 ${clash && !isSelected ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
+                                                    title={clash ? `Already booked ${clash.startTime}–${clash.endTime}` : undefined}
                                                 >
                                                     <input
                                                         checked={isSelected}
                                                         className="peer sr-only"
+                                                        disabled={Boolean(clash) && !isSelected}
                                                         onChange={(event) => {
                                                             field.onChange(
                                                                 event.target.checked
@@ -265,7 +333,7 @@ export function CreateBookingForm() {
                                                         type="checkbox"
                                                         value={ground.id}
                                                     />
-                                                    <span className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white p-1.5 pr-7 transition group-hover:border-indigo-300 group-hover:bg-indigo-50/40 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 peer-focus-visible:ring-offset-2">
+                                                    <span className={`flex min-h-11 items-center gap-2 rounded-lg border p-1.5 pr-7 transition peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 peer-focus-visible:ring-offset-2 ${clash ? "border-red-300 bg-red-50" : "border-slate-200 bg-white group-hover:border-indigo-300 group-hover:bg-indigo-50/40 peer-checked:border-indigo-500 peer-checked:bg-indigo-50"}`}>
                                                         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-100">
                                                             <Image
                                                                 src={groundTypeIcons[ground.platformType]}
@@ -277,9 +345,15 @@ export function CreateBookingForm() {
                                                             <span className="block truncate text-xs font-semibold text-slate-900">
                                                                 {ground.name}
                                                             </span>
-                                                            <span className="mt-0.5 block truncate text-[10px] font-normal text-slate-500">
-                                                                {groundTypeLabels[ground.platformType]}
-                                                            </span>
+                                                            {clash ? (
+                                                                <span className="mt-0.5 block truncate text-[10px] font-medium text-red-700">
+                                                                    Booked {clash.startTime}–{clash.endTime}
+                                                                </span>
+                                                            ) : (
+                                                                <span className="mt-0.5 block truncate text-[10px] font-normal text-slate-500">
+                                                                    {groundTypeLabels[ground.platformType]}
+                                                                </span>
+                                                            )}
                                                         </span>
                                                     </span>
                                                     <span
@@ -309,7 +383,13 @@ export function CreateBookingForm() {
                             {availableGrounds.length > 0 && selectedTurfId && (
                                 <p aria-live="polite" className="mt-2 text-xs font-normal text-slate-500">
                                     {field.value.length} of {availableGrounds.length} selected
+                                    {bookedCount > 0 && ` · ${bookedCount} already booked at this time`}
                                 </p>
+                            )}
+                            {field.value.some((id) => findClash(Number(id))) && (
+                                <span className="mt-1 block text-sm text-red-700">
+                                    A selected ground is already booked at this time. Unselect it or change the time.
+                                </span>
                             )}
                             {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
                         </fieldset>
@@ -364,8 +444,8 @@ export function CreateBookingForm() {
                                 <option value="">Select a platform</option>
                                 {AVAILABLEPLATFORMS.map((platform) => (
                                     <option key={platform} value={platform}>
-                                        {platform === "GOUNDS"
-                                            ? "Gounds"
+                                        {platform === "GROUNDS"
+                                            ? "Grounds"
                                             : platform.charAt(0) + platform.slice(1).toLowerCase()}
                                     </option>
                                 ))}

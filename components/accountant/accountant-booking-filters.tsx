@@ -108,8 +108,8 @@ export function AccountantBookingFilters({
                     <option value="ALL">All platforms</option>
                     {AVAILABLEPLATFORMS.map((option) => (
                         <option key={option} value={option}>
-                            {option === "GOUNDS"
-                                ? "Gounds"
+                            {option === "GROUNDS"
+                                ? "Grounds"
                                 : option.charAt(0) + option.slice(1).toLowerCase()}
                         </option>
                     ))}

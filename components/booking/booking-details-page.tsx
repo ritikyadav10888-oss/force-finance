@@ -234,7 +234,7 @@ async function BookingDetails({
                         <Detail label="Start time" value={booking.startTime} />
                         <Detail label="End time" value={booking.endTime} />
                         <Detail label="Total duration" value={durationWithGroundCount} />
-                        <Detail label="Booking platform" value={booking.platform ?? "GOUNDS"} />
+                        <Detail label="Booking platform" value={booking.platform ?? "GROUNDS"} />
                         <Detail
                             label="Total price (Turf Charges)"
                             value={currencyFormatter.format(groundChargesTotal)}

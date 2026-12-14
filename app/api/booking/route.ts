@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray, lt } from "drizzle-orm";
 
 import { db } from "@/db";
 import { bookings } from "@/db/model/booking.model";
@@ -29,7 +29,11 @@ async function authorizeStaff() {
     return { user, response: null };
 }
 
-export async function GET() {
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+class GroundAlreadyBookedError extends Error {}
+
+export async function GET(request: Request) {
     const { user, response } = await authorizeStaff();
 
     if (response) {
@@ -40,6 +44,26 @@ export async function GET() {
         return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
     }
     const turfId = user.turfId;
+
+    // With ?date=YYYY-MM-DD, also return which grounds are already booked that day.
+    const date = new URL(request.url).searchParams.get("date");
+
+    if (date !== null && !DATE_PATTERN.test(date)) {
+        return Response.json({ error: "Enter a valid booking date." }, { status: 400 });
+    }
+
+    const busy = date === null
+        ? []
+        : db
+            .select({
+                turfPlatformId: bookingTurfPlatforms.turfPlatformId,
+                startTime: bookings.startTime,
+                endTime: bookings.endTime,
+            })
+            .from(bookingTurfPlatforms)
+            .innerJoin(bookings, eq(bookings.id, bookingTurfPlatforms.bookingId))
+            .where(and(eq(bookings.turfId, turfId), eq(bookings.date, date)))
+            .all();
 
     const [turfs, grounds] = await Promise.all([
         db
@@ -59,7 +83,7 @@ export async function GET() {
             .all(),
     ]);
 
-    return Response.json({ turfs, grounds });
+    return Response.json({ turfs, grounds, busy });
 }
 
 export async function POST(request: Request) {
@@ -113,6 +137,33 @@ export async function POST(request: Request) {
 
     try {
         const booking = db.transaction((transaction) => {
+            // Two time ranges overlap when each one starts before the other ends.
+            // Checked inside the transaction so two staff cannot book the same slot at once.
+            const clash = transaction
+                .select({
+                    groundName: turfPlatform.name,
+                    startTime: bookings.startTime,
+                    endTime: bookings.endTime,
+                })
+                .from(bookingTurfPlatforms)
+                .innerJoin(bookings, eq(bookings.id, bookingTurfPlatforms.bookingId))
+                .innerJoin(turfPlatform, eq(turfPlatform.id, bookingTurfPlatforms.turfPlatformId))
+                .where(
+                    and(
+                        eq(bookings.date, validation.data.date),
+                        inArray(bookingTurfPlatforms.turfPlatformId, validation.data.turfPlatformIds),
+                        lt(bookings.startTime, validation.data.endTime),
+                        gt(bookings.endTime, validation.data.startTime),
+                    ),
+                )
+                .get();
+
+            if (clash) {
+                throw new GroundAlreadyBookedError(
+                    `${clash.groundName} is already booked from ${clash.startTime} to ${clash.endTime} on that date.`,
+                );
+            }
+
             const [createdBooking] = transaction
                 .insert(bookings)
                 .values({
@@ -149,6 +200,10 @@ export async function POST(request: Request) {
 
         return Response.json({ booking }, { status: 201 });
     } catch (error) {
+        if (error instanceof GroundAlreadyBookedError) {
+            return Response.json({ error: error.message }, { status: 409 });
+        }
+
         console.error("Failed to create booking:", error);
         return Response.json({ error: "Failed to create booking." }, { status: 500 });
     }

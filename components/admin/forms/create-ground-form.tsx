@@ -38,12 +38,14 @@ const groundTypeIcons = {
     PICKLEBALL: icons.pickelBallIcon,
     CRICKET: icons.cricketIcon,
     BATMINTON: icons.batmintonIcon,
+    FOOTBALL: icons.footballIcon,
 } satisfies Record<(typeof TURFPLATFORMTYPE)[number], typeof icons.cricketIcon>;
 
 const groundTypeLabels = {
     PICKLEBALL: "Pickleball",
     CRICKET: "Cricket",
     BATMINTON: "Badminton",
+    FOOTBALL: "Football",
 } satisfies Record<(typeof TURFPLATFORMTYPE)[number], string>;
 
 export function CreateGroundForm() {

@@ -323,7 +323,7 @@ async function main() {
             startTime: "18:00",
             endTime: "19:00",
             total: 2800,
-            platform: "GOUNDS",
+            platform: "GROUNDS",
         });
         ensureAdditionalItem(transaction, paidBookingId, {
             name: "Seed Demo Balls",

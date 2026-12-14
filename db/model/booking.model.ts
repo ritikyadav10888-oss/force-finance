@@ -28,5 +28,5 @@ export const bookings = sqliteTable("bookings", {
 
     platform: text("booking_from", {
         enum: AVAILABLEPLATFORMS
-    }).default("GOUNDS")
+    }).default("GROUNDS")
 });

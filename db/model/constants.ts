@@ -17,18 +17,19 @@ export const PAYMENTSTATUS = [
 
 
 export const AVAILABLEPLATFORMS = [
-    "GOUNDS",
+    "GROUNDS",
     "ON CALL",
     "PLAYSPORT",
     "PLAYO",
     "DISTRICT",
     "HUDDLE",
     "CRICK BUDDY",
-    "KHELO MORE",
+    "KHELOMORE",
 ] as const
 
 export const TURFPLATFORMTYPE = [
     "PICKLEBALL",
     "CRICKET",
-    "BATMINTON"
+    "BATMINTON",
+    "FOOTBALL"
 ] as const

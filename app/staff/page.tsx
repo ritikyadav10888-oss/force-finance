@@ -25,6 +25,7 @@ import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { AVAILABLEPLATFORMS } from "@/db/model/constants";
 import { getCurrentUserForRole } from "@/lib/auth/current-user";
 import { getBookingDateRange } from "@/lib/bookings/date-range";
+import { parseGroundIds } from "@/lib/bookings/ground-filter";
 import { getBookingSummary } from "@/lib/bookings/get-booking-summary";
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -87,12 +88,7 @@ async function StaffPageContent({
         getSingleParam(params.startDate),
         getSingleParam(params.endDate),
     );
-    const groundParam = getSingleParam(params.ground);
-    const groundId = Number(groundParam);
-    const selectedGroundId =
-        groundParam !== "" && Number.isSafeInteger(groundId) && groundId > 0
-            ? groundId
-            : null;
+    const selectedGroundIds = parseGroundIds(getSingleParam(params.ground));
     const paymentFilter = parsePaymentFilter(getSingleParam(params.payment));
     const platformValue = getSingleParam(params.platform);
     const selectedPlatform =
@@ -111,14 +107,14 @@ async function StaffPageContent({
     }
     if (startDate) filters.push(gte(bookings.date, startDate));
     if (endDate) filters.push(lte(bookings.date, endDate));
-    if (selectedGroundId !== null) {
+    if (selectedGroundIds.length > 0) {
         filters.push(
             inArray(
                 bookings.id,
                 db
                     .select({ bookingId: bookingTurfPlatforms.bookingId })
                     .from(bookingTurfPlatforms)
-                    .where(eq(bookingTurfPlatforms.turfPlatformId, selectedGroundId)),
+                    .where(inArray(bookingTurfPlatforms.turfPlatformId, selectedGroundIds)),
             ),
         );
     }
@@ -226,7 +222,7 @@ async function StaffPageContent({
                 pageSize={pageSize}
                 paymentFilter={paymentFilter}
                 search={search}
-                selectedGroundId={selectedGroundId}
+                selectedGroundIds={selectedGroundIds}
                 selectedPlatform={selectedPlatform}
                 totalBookings={totalBookings}
                 totalPages={totalPages}
