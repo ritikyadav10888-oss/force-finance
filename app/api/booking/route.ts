@@ -7,6 +7,7 @@ import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { createBookingValidator } from "@/validators/booking.validator";
+import { formatBookingTime } from "@/lib/bookings/time-format";
 import { bumpBookingsVersion } from "@/lib/changes/bookings-version";
 
 async function authorizeStaff() {
@@ -185,7 +186,7 @@ export async function POST(request: Request) {
 
             if (clash) {
                 throw new GroundAlreadyBookedError(
-                    `${clash.groundName} is already booked from ${clash.startTime} to ${clash.endTime} on that date.`,
+                    `${clash.groundName} is already booked from ${formatBookingTime(clash.startTime)} to ${formatBookingTime(clash.endTime)} on that date.`,
                 );
             }
 

@@ -20,6 +20,7 @@ import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { users } from "@/db/model/user.model";
 import { getCurrentUserForRole } from "@/lib/auth/current-user";
+import { formatBookingTime } from "@/lib/bookings/time-format";
 
 const currencyFormatter = new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -133,8 +134,7 @@ async function BookingDetails({
     const totalAmountToPay = Math.max(0, booking.total - totalAmountPaid);
     const isPaid = totalAmountToPay === 0;
     const durationPerGroundMinutes =
-        (timeToMinutes(booking.endTime) - timeToMinutes(booking.startTime) + 24 * 60) %
-        (24 * 60);
+        Math.max(0, timeToMinutes(booking.endTime) - timeToMinutes(booking.startTime));
     const durationMinutes = durationPerGroundMinutes * bookedGrounds.length;
     const durationHours = Math.floor(durationMinutes / 60);
     const remainingDurationMinutes = durationMinutes % 60;
@@ -251,8 +251,8 @@ async function BookingDetails({
                             }
                         />
                         <Detail label="Date" value={booking.date} />
-                        <Detail label="Start time" value={booking.startTime} />
-                        <Detail label="End time" value={booking.endTime === "24:00" ? "00:00 (midnight)" : booking.endTime} />
+                        <Detail label="Start time" value={formatBookingTime(booking.startTime)} />
+                        <Detail label="End time" value={formatBookingTime(booking.endTime)} />
                         <Detail label="Total duration" value={durationWithGroundCount} />
                         <Detail label="Booking platform" value={booking.platform ?? "GROUNDS"} />
                         <Detail

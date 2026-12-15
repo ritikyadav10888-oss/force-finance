@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
+import { formatBookingTime } from "@/lib/bookings/time-format";
 import {
     BOOKING_NOTE_MAX_LENGTH,
     createBookingValidator,
@@ -43,12 +44,13 @@ function isBusySlot(value: unknown): value is BusySlot {
     );
 }
 
-const TIME_PATTERN = /^(([01]\d|2[0-3]):[0-5]\d|24:00)$/;
+const TIME_PATTERN = /^(([01]\d|2[0-5]):[0-5]\d|26:00)$/;
 
-// Half-hour clock slots: start 6:00 am–11:30 pm, end 6:30 am–12:00 am (midnight is "24:00").
+// Half-hour clock slots: start 6:00 am–1:30 am, end 6:30 am–2:00 am. Times after midnight stay
+// on the booking date as "24:00".."26:00" (12am–2am the next morning).
 const SLOT_MINUTES = 30;
 const OPENING_MINUTES = 6 * 60;
-const CLOSING_MINUTES = 24 * 60;
+const CLOSING_MINUTES = 26 * 60;
 const toTimeValue = (minutes: number) =>
     `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -56,7 +58,8 @@ function formatClockLabel(minutes: number): string {
     const hour = Math.floor(minutes / 60) % 24;
     const suffix = hour < 12 ? "am" : "pm";
     const label = `${hour % 12 === 0 ? 12 : hour % 12}:${String(minutes % 60).padStart(2, "0")} ${suffix}`;
-    return minutes === CLOSING_MINUTES ? `${label} (midnight)` : label;
+    if (minutes === 24 * 60) return `${label} (midnight)`;
+    return minutes > 24 * 60 ? `${label} (next day)` : label;
 }
 function formatDuration(minutes: number): string {
     const hours = Math.floor(minutes / 60);
@@ -419,7 +422,7 @@ export function CreateBookingForm({
                                                 <label
                                                     key={ground.id}
                                                     className={`group relative w-fit max-w-40 ${clash && !isSelected ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
-                                                    title={clash ? `Already booked ${clash.startTime}–${clash.endTime}` : undefined}
+                                                    title={clash ? `Already booked ${formatBookingTime(clash.startTime)}–${formatBookingTime(clash.endTime)}` : undefined}
                                                 >
                                                     <input
                                                         checked={isSelected}
@@ -449,7 +452,7 @@ export function CreateBookingForm({
                                                             </span>
                                                             {clash ? (
                                                                 <span className="mt-0.5 block truncate text-[10px] font-medium text-red-700">
-                                                                    Booked {clash.startTime}–{clash.endTime}
+                                                                    Booked {formatBookingTime(clash.startTime)}–{formatBookingTime(clash.endTime)}
                                                                 </span>
                                                             ) : (
                                                                 <span className="mt-0.5 block truncate text-[10px] font-normal text-slate-500">

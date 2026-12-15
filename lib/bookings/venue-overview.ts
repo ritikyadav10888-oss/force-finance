@@ -7,8 +7,8 @@ import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { groupLabel } from "@/lib/bookings/schedule";
 
-/** Bookable hours per ground per day: 6am to 12am (midnight). */
-export const OPEN_HOURS_PER_GROUND = 18;
+/** Bookable hours per ground per day: 6am to 2am the next morning. */
+export const OPEN_HOURS_PER_GROUND = 20;
 
 export type VenueFacility = {
     /** "Turf", "Badminton", "Pickleball", "Mitti Wicket", ... */

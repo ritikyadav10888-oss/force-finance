@@ -34,12 +34,14 @@ export const createBookingValidator = z.object({
                 date.getUTCDate() === day
             );
         }, "Enter a valid booking date."),
-    // Bookings use half-hour clock slots (HH:00 or HH:30).
-    startTime: z.string().regex(/^([01]\d|2[0-3]):(00|30)$/, "Choose a start time on the hour or half hour."),
-    // "24:00" means midnight at the end of the booking date (the 11:30pm–12am slot).
+    // Half-hour clock slots (HH:00 or HH:30). Venues stay open until 2am: a night's
+    // late slots stay on the booking date as 24:00-26:00 (12am-2am the next morning).
+    startTime: z
+        .string()
+        .regex(/^([01]\d|2[0-5]):(00|30)$/, "Choose a start time on the hour or half hour."),
     endTime: z
         .string()
-        .regex(/^(([01]\d|2[0-3]):(00|30)|24:00)$/, "Choose an end time on the hour or half hour."),
+        .regex(/^(([01]\d|2[0-5]):(00|30)|26:00)$/, "Choose an end time on the hour or half hour (latest 2am)."),
     name: z.string().trim().min(1, "Customer name is required.").max(100),
     // Optional: leave blank when the customer did not share a number.
     contactNumber: z

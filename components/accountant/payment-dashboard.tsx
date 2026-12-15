@@ -10,6 +10,7 @@ import { AVAILABLEPLATFORMS } from "@/db/model/constants";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { turf } from "@/db/model/turf.model";
 import { getCurrentUserForRole } from "@/lib/auth/current-user";
+import { formatBookingTime } from "@/lib/bookings/time-format";
 import { getBookingDateRange } from "@/lib/bookings/date-range";
 import { getBookingSummary } from "@/lib/bookings/get-booking-summary";
 import { AccountantBookingFilters } from "@/components/accountant/accountant-booking-filters";
@@ -334,8 +335,8 @@ export async function AccountantPaymentDashboard({
                                     </div>
                                     <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
                                         <BookingDetail label="Date" value={booking.date} />
-                                        <BookingDetail label="Start time" value={booking.startTime} />
-                                        <BookingDetail label="End time" value={booking.endTime === "24:00" ? "00:00 (midnight)" : booking.endTime} />
+                                        <BookingDetail label="Start time" value={formatBookingTime(booking.startTime)} />
+                                        <BookingDetail label="End time" value={formatBookingTime(booking.endTime)} />
                                         <BookingDetail
                                             label="Total amount"
                                             value={currencyFormatter.format(booking.totalAmount)}

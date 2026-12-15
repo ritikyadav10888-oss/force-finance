@@ -6,7 +6,7 @@ import { AutoSubmitDateInput, AutoSubmitSelect } from "@/components/booking/auto
 import type { ScheduleBooking, ScheduleGroundGroup } from "@/lib/bookings/schedule";
 
 const DAY_START_HOUR = 6;
-const DAY_END_HOUR = 24;
+const DAY_END_HOUR = 26; // open until 2am (stored as 26:00 on the booking date)
 /** The grid uses half-hour rows: slot 12 = 6:00–6:30am, slot 47 = 11:30pm–12am. */
 const SLOT_MINUTES = 30;
 const DAY_START_SLOT = (DAY_START_HOUR * 60) / SLOT_MINUTES;
@@ -68,7 +68,7 @@ function formatHalfHours(slotCount: number): string {
     return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
 }
 
-/** Slot 13 -> "6:30am", slot 14 -> "7am". */
+/** Slot 13 -> "6:30am", slot 14 -> "7am"; slots after midnight are the next morning. */
 function formatSlot(slot: number): string {
     const minutes = slot * SLOT_MINUTES;
     return formatTime(`${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);

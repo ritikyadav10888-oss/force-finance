@@ -7,6 +7,7 @@ import { bookingTurfPlatforms } from "@/db/model/bookingTurfPlatform.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { getBookingAccess } from "@/lib/auth/booking-access";
 import { createBookingValidator, updateBookingNoteValidator } from "@/validators/booking.validator";
+import { formatBookingTime } from "@/lib/bookings/time-format";
 import { bumpBookingsVersion } from "@/lib/changes/bookings-version";
 
 class BookingUpdateError extends Error {
@@ -116,7 +117,7 @@ export async function PUT(
 
             if (clash) {
                 throw new BookingUpdateError(
-                    `${clash.groundName} is already booked from ${clash.startTime} to ${clash.endTime} on that date.`,
+                    `${clash.groundName} is already booked from ${formatBookingTime(clash.startTime)} to ${formatBookingTime(clash.endTime)} on that date.`,
                     409,
                 );
             }
