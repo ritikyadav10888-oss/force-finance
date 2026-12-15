@@ -35,26 +35,40 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 class GroundAlreadyBookedError extends Error {}
 
 export async function GET(request: Request) {
-    const { user, response } = await authorizeStaff();
+    const searchParams = new URL(request.url).searchParams;
+    const user = await getCurrentUser();
 
-    if (response) {
-        return response;
+    if (!user) {
+        return Response.json({ error: "Authentication required." }, { status: 401 });
     }
 
-    if (!user || user.turfId === null) {
-        return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
+    // Staff get their own turf. Admins (editing a booking) pass ?turfId=ID.
+    let turfId: number;
+
+    if (user.role === "STAFF") {
+        if (user.turfId === null) {
+            return Response.json({ error: "No turf is assigned to this staff account." }, { status: 403 });
+        }
+        turfId = user.turfId;
+    } else if (user.role === "ADMIN") {
+        const requestedTurfId = Number(searchParams.get("turfId") ?? "");
+        if (!Number.isSafeInteger(requestedTurfId) || requestedTurfId < 1) {
+            return Response.json({ error: "Choose a turf." }, { status: 400 });
+        }
+        turfId = requestedTurfId;
+    } else {
+        return Response.json({ error: "Staff or admin access required." }, { status: 403 });
     }
-    const turfId = user.turfId;
 
     // With ?date=YYYY-MM-DD, also return which grounds are already booked that day.
-    const date = new URL(request.url).searchParams.get("date");
+    const date = searchParams.get("date");
 
     if (date !== null && !DATE_PATTERN.test(date)) {
         return Response.json({ error: "Enter a valid booking date." }, { status: 400 });
     }
 
     // With ?exclude=ID (editing a booking), that booking's own slots are not reported as busy.
-    const excludeId = Number(new URL(request.url).searchParams.get("exclude") ?? "");
+    const excludeId = Number(searchParams.get("exclude") ?? "");
     const excludeBooking = Number.isSafeInteger(excludeId) && excludeId > 0 ? excludeId : null;
 
     const busy = date === null

@@ -126,8 +126,17 @@ export type EditableBooking = {
     note: string | null;
 };
 
-export function CreateBookingForm({ editBooking }: { editBooking?: EditableBooking } = {}) {
+export function CreateBookingForm({
+    editBooking,
+    detailBasePath = "/staff/booking",
+}: {
+    editBooking?: EditableBooking;
+    /** Where to go after saving an edit: "/staff/booking" or "/admin/bookings". */
+    detailBasePath?: string;
+} = {}) {
     const isEditing = editBooking !== undefined;
+    // Admins have no assigned turf, so the edited booking's turf is sent along.
+    const turfQuery = editBooking ? `turfId=${editBooking.turfId}` : "";
     const router = useRouter();
     const [turfs, setTurfs] = useState<TurfOption[]>([]);
     const [grounds, setGrounds] = useState<GroundOption[]>([]);
@@ -210,7 +219,10 @@ export function CreateBookingForm({ editBooking }: { editBooking?: EditableBooki
 
         // When editing, the booking's own slots are not "busy" for itself.
         const excludeParam = editBookingId ? `&exclude=${editBookingId}` : "";
-        fetch(`/api/booking?date=${encodeURIComponent(selectedDate)}${excludeParam}`, { signal: controller.signal })
+        const turfParam = turfQuery ? `&${turfQuery}` : "";
+        fetch(`/api/booking?date=${encodeURIComponent(selectedDate)}${excludeParam}${turfParam}`, {
+            signal: controller.signal,
+        })
             .then((response) => response.json())
             .then((result: unknown) => {
                 if (isRecord(result) && Array.isArray(result.busy)) {
@@ -222,14 +234,14 @@ export function CreateBookingForm({ editBooking }: { editBooking?: EditableBooki
             });
 
         return () => controller.abort();
-    }, [selectedDate, editBookingId]);
+    }, [selectedDate, editBookingId, turfQuery]);
 
     useEffect(() => {
         const controller = new AbortController();
 
         async function loadOptions() {
             try {
-                const response = await fetch("/api/booking", {
+                const response = await fetch(turfQuery ? `/api/booking?${turfQuery}` : "/api/booking", {
                     signal: controller.signal,
                 });
                 const result: unknown = await response.json();
@@ -293,7 +305,7 @@ export function CreateBookingForm({ editBooking }: { editBooking?: EditableBooki
 
         void loadOptions();
         return () => controller.abort();
-    }, [setValue]);
+    }, [setValue, turfQuery]);
 
     async function onSubmit(values: CreateBookingFormValues) {
         setRequestError("");
@@ -313,7 +325,7 @@ export function CreateBookingForm({ editBooking }: { editBooking?: EditableBooki
 
             if (editBooking) {
                 setMessage("Booking updated. Opening the booking...");
-                router.push(`/staff/booking/${editBooking.id}`);
+                router.push(`${detailBasePath}/${editBooking.id}`);
                 router.refresh();
                 return;
             }

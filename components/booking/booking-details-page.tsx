@@ -182,14 +182,16 @@ async function BookingDetails({
                         >
                             {isPaid ? "PAID" : "PENDING"}
                         </span>
-                        {role === "STAFF" && (
-                            <Link
-                                className="rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
-                                href={`/staff/booking/${booking.id}/edit`}
-                            >
-                                Edit booking
-                            </Link>
-                        )}
+                        <Link
+                            className="rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+                            href={
+                                role === "ADMIN"
+                                    ? `/admin/bookings/${booking.id}/edit`
+                                    : `/staff/booking/${booking.id}/edit`
+                            }
+                        >
+                            Edit booking
+                        </Link>
                         <DeleteBookingButton
                             bookingId={booking.id}
                             disabled={isPaid && role !== "ADMIN"}
