@@ -45,18 +45,48 @@ function isBusySlot(value: unknown): value is BusySlot {
 
 const TIME_PATTERN = /^(([01]\d|2[0-3]):[0-5]\d|24:00)$/;
 
-// Hourly slots like the booking sheets: start 6am–11pm, end 7am–12am (midnight is "24:00").
-const FIRST_HOUR = 6;
-const LAST_HOUR = 24;
-const toTimeValue = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
-function formatHourLabel(hour: number): string {
-    const normalized = hour % 24;
-    const suffix = normalized < 12 ? "am" : "pm";
-    const label = `${normalized % 12 === 0 ? 12 : normalized % 12}${suffix}`;
-    return hour === 24 ? `${label} (midnight)` : label;
+// Half-hour clock slots: start 6:00 am–11:30 pm, end 6:30 am–12:00 am (midnight is "24:00").
+const SLOT_MINUTES = 30;
+const OPENING_MINUTES = 6 * 60;
+const CLOSING_MINUTES = 24 * 60;
+const toTimeValue = (minutes: number) =>
+    `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+function formatClockLabel(minutes: number): string {
+    const hour = Math.floor(minutes / 60) % 24;
+    const suffix = hour < 12 ? "am" : "pm";
+    const label = `${hour % 12 === 0 ? 12 : hour % 12}:${String(minutes % 60).padStart(2, "0")} ${suffix}`;
+    return minutes === CLOSING_MINUTES ? `${label} (midnight)` : label;
 }
-const START_HOURS = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, index) => FIRST_HOUR + index);
-const END_HOURS = START_HOURS.map((hour) => hour + 1);
+function formatDuration(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    if (hours === 0) return `${rest} min`;
+    return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
+}
+const START_TIMES = Array.from(
+    { length: (CLOSING_MINUTES - OPENING_MINUTES) / SLOT_MINUTES },
+    (_, index) => OPENING_MINUTES + index * SLOT_MINUTES,
+);
+const END_TIMES = START_TIMES.map((minutes) => minutes + SLOT_MINUTES);
+
+function ClockIcon() {
+    return (
+        <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 mt-0.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            viewBox="0 0 24 24"
+        >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+        </svg>
+    );
+}
 
 function isTurfPlatformType(value: unknown): value is (typeof TURFPLATFORMTYPE)[number] {
     return typeof value === "string" && TURFPLATFORMTYPE.some((type) => type === value);
@@ -480,27 +510,32 @@ export function CreateBookingForm() {
                     render={({ field, fieldState: { error } }) => (
                         <label className="block text-sm font-medium text-slate-700">
                             Start time
-                            <select
-                                {...field}
-                                className={fieldClassName}
-                                onChange={(event) => {
-                                    field.onChange(event);
-                                    // Keep the end after the start: default to a one-hour slot.
-                                    const start = event.target.value;
-                                    if (start && (!endTime || endTime <= start)) {
-                                        setValue("endTime", toTimeValue(Number(start.slice(0, 2)) + 1), {
-                                            shouldValidate: true,
-                                        });
-                                    }
-                                }}
-                            >
-                                <option value="">Select start</option>
-                                {START_HOURS.map((hour) => (
-                                    <option key={hour} value={toTimeValue(hour)}>
-                                        {formatHourLabel(hour)}
-                                    </option>
-                                ))}
-                            </select>
+                            <span className="relative block">
+                                <ClockIcon />
+                                <select
+                                    {...field}
+                                    className={`${fieldClassName} pl-9`}
+                                    onChange={(event) => {
+                                        field.onChange(event);
+                                        // Keep the end after the start: default to a one-hour slot.
+                                        const start = event.target.value;
+                                        if (start && (!endTime || endTime <= start)) {
+                                            setValue(
+                                                "endTime",
+                                                toTimeValue(Math.min(CLOSING_MINUTES, toMinutes(start) + 60)),
+                                                { shouldValidate: true },
+                                            );
+                                        }
+                                    }}
+                                >
+                                    <option value="">Select start</option>
+                                    {START_TIMES.map((minutes) => (
+                                        <option key={minutes} value={toTimeValue(minutes)}>
+                                            {formatClockLabel(minutes)}
+                                        </option>
+                                    ))}
+                                </select>
+                            </span>
                             {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
                         </label>
                     )}
@@ -511,18 +546,27 @@ export function CreateBookingForm() {
                     render={({ field, fieldState: { error } }) => (
                         <label className="block text-sm font-medium text-slate-700">
                             End time
-                            <select {...field} className={fieldClassName}>
-                                <option value="">Select end</option>
-                                {END_HOURS.map((hour) => (
-                                    <option
-                                        disabled={Boolean(startTime) && toTimeValue(hour) <= startTime}
-                                        key={hour}
-                                        value={toTimeValue(hour)}
-                                    >
-                                        {formatHourLabel(hour)}
-                                    </option>
-                                ))}
-                            </select>
+                            <span className="relative block">
+                                <ClockIcon />
+                                <select {...field} className={`${fieldClassName} pl-9`}>
+                                    <option value="">Select end</option>
+                                    {END_TIMES.map((minutes) => (
+                                        <option
+                                            disabled={Boolean(startTime) && toTimeValue(minutes) <= startTime}
+                                            key={minutes}
+                                            value={toTimeValue(minutes)}
+                                        >
+                                            {formatClockLabel(minutes)}
+                                        </option>
+                                    ))}
+                                </select>
+                            </span>
+                            {!error && TIME_PATTERN.test(startTime ?? "") && TIME_PATTERN.test(field.value ?? "") &&
+                                field.value > (startTime ?? "") && (
+                                    <span className="mt-1 block text-xs font-normal text-slate-500">
+                                        Duration: {formatDuration(toMinutes(field.value) - toMinutes(startTime))}
+                                    </span>
+                                )}
                             {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
                         </label>
                     )}

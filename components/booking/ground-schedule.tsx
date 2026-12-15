@@ -6,12 +6,16 @@ import type { ScheduleBooking, ScheduleGroundGroup } from "@/lib/bookings/schedu
 
 const DAY_START_HOUR = 6;
 const DAY_END_HOUR = 24;
+/** The grid uses half-hour rows: slot 12 = 6:00–6:30am, slot 47 = 11:30pm–12am. */
+const SLOT_MINUTES = 30;
+const DAY_START_SLOT = (DAY_START_HOUR * 60) / SLOT_MINUTES;
+const DAY_END_SLOT = (DAY_END_HOUR * 60) / SLOT_MINUTES;
 
 type TurfOption = { id: number; name: string | null };
 
 type Cluster = {
-    startHour: number;
-    endHour: number;
+    startSlot: number;
+    endSlot: number;
     bookings: ScheduleBooking[];
 };
 
@@ -57,23 +61,38 @@ const currency = new Intl.NumberFormat("en-IN", {
     maximumFractionDigits: 0,
 });
 
+/** 3 half-hour slots -> "1.5", 4 -> "2". */
+function formatHalfHours(slotCount: number): string {
+    const hours = slotCount / 2;
+    return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
+}
+
+/** Slot 13 -> "6:30am", slot 14 -> "7am". */
+function formatSlot(slot: number): string {
+    const minutes = slot * SLOT_MINUTES;
+    return formatTime(`${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);
+}
+
 /**
- * Groups one ground's bookings into hour-aligned blocks. Bookings whose hour ranges touch
- * the same row share one cell, so a 6:30–7:30 booking fills the 6am and 7am rows.
+ * Groups one ground's bookings into half-hour-aligned blocks. Bookings whose ranges touch
+ * the same row share one cell, so a 6:30–7:30 booking fills exactly the 6:30 and 7:00 rows.
  */
-function buildClusters(groundBookings: ScheduleBooking[], firstHour: number): Cluster[] {
+function buildClusters(groundBookings: ScheduleBooking[], firstSlot: number): Cluster[] {
     const clusters: Cluster[] = [];
 
     for (const booking of [...groundBookings].sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime))) {
-        const startHour = Math.max(firstHour, Math.floor(toMinutes(booking.startTime) / 60));
-        const endHour = Math.min(DAY_END_HOUR, Math.max(startHour + 1, Math.ceil(toMinutes(booking.endTime) / 60)));
+        const startSlot = Math.max(firstSlot, Math.floor(toMinutes(booking.startTime) / SLOT_MINUTES));
+        const endSlot = Math.min(
+            DAY_END_SLOT,
+            Math.max(startSlot + 1, Math.ceil(toMinutes(booking.endTime) / SLOT_MINUTES)),
+        );
         const last = clusters.at(-1);
 
-        if (last && startHour < last.endHour) {
-            last.endHour = Math.max(last.endHour, endHour);
+        if (last && startSlot < last.endSlot) {
+            last.endSlot = Math.max(last.endSlot, endSlot);
             last.bookings.push(booking);
         } else {
-            clusters.push({ startHour, endHour, bookings: [booking] });
+            clusters.push({ startSlot, endSlot, bookings: [booking] });
         }
     }
 
@@ -106,11 +125,11 @@ export function GroundSchedule({
     highlightBookingId?: number;
 }) {
     const earliestStart = bookings.reduce(
-        (earliest, booking) => Math.min(earliest, Math.floor(toMinutes(booking.startTime) / 60)),
-        DAY_START_HOUR,
+        (earliest, booking) => Math.min(earliest, Math.floor(toMinutes(booking.startTime) / SLOT_MINUTES)),
+        DAY_START_SLOT,
     );
-    const firstHour = Math.max(0, earliestStart);
-    const hours = Array.from({ length: DAY_END_HOUR - firstHour }, (_, index) => firstHour + index);
+    const firstSlot = Math.max(0, earliestStart);
+    const slots = Array.from({ length: DAY_END_SLOT - firstSlot }, (_, index) => firstSlot + index);
 
     const groundCount = groups.reduce((sum, group) => sum + group.grounds.length, 0);
     const clustersByGround = new Map<number, Cluster[]>();
@@ -119,10 +138,10 @@ export function GroundSchedule({
         for (const ground of group.grounds) {
             const clusters = buildClusters(
                 bookings.filter((booking) => booking.groundIds.includes(ground.id)),
-                firstHour,
+                firstSlot,
             );
             clustersByGround.set(ground.id, clusters);
-            bookedSlots += clusters.reduce((sum, cluster) => sum + cluster.endHour - cluster.startHour, 0);
+            bookedSlots += clusters.reduce((sum, cluster) => sum + cluster.endSlot - cluster.startSlot, 0);
         }
     }
 
@@ -218,8 +237,8 @@ export function GroundSchedule({
                         {bookings.length === 1 ? "booking" : "bookings"}
                     </span>
                     <span>
-                        <strong className="text-slate-900">{bookedSlots}</strong> of {groundCount * hours.length} hourly
-                        slots booked
+                        <strong className="text-slate-900">{formatHalfHours(bookedSlots)}</strong> of{" "}
+                        {formatHalfHours(groundCount * slots.length)} ground-hours booked
                     </span>
                     <span className="flex items-center gap-1.5">
                         <span className="h-3 w-3 rounded-sm border border-emerald-300 bg-emerald-100" /> Paid
@@ -265,38 +284,44 @@ export function GroundSchedule({
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {hours.map((hour) => (
-                                            <tr key={hour}>
+                                        {slots.map((slot) => (
+                                            <tr key={slot}>
                                                 <th
-                                                    className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-slate-200 bg-white px-3 py-2 text-left text-xs font-medium text-slate-500"
+                                                    className={`sticky left-0 z-10 whitespace-nowrap border-r border-t border-slate-200 bg-white px-3 py-1.5 text-left text-xs ${
+                                                        slot % 2 === 0
+                                                            ? "font-medium text-slate-600"
+                                                            : "border-t-slate-100 font-normal text-slate-400"
+                                                    }`}
                                                     scope="row"
                                                 >
-                                                    {formatHour(hour)}–{formatHour(hour + 1)}
+                                                    {formatSlot(slot)}–{formatSlot(slot + 1)}
                                                 </th>
                                                 {group.grounds.map((ground) => {
                                                     const clusters = clustersByGround.get(ground.id) ?? [];
                                                     const cluster = clusters.find(
-                                                        (candidate) => hour >= candidate.startHour && hour < candidate.endHour,
+                                                        (candidate) => slot >= candidate.startSlot && slot < candidate.endSlot,
                                                     );
 
                                                     if (!cluster) {
                                                         return (
                                                             <td
-                                                                className="h-11 border-b border-r border-slate-100 last:border-r-0"
+                                                                className={`h-8 border-r border-t border-r-slate-100 last:border-r-0 ${
+                                                                    slot % 2 === 0 ? "border-t-slate-200" : "border-dashed border-t-slate-100"
+                                                                }`}
                                                                 key={ground.id}
                                                             />
                                                         );
                                                     }
 
-                                                    if (cluster.startHour !== hour) {
+                                                    if (cluster.startSlot !== slot) {
                                                         return null; // covered by the rowSpan cell above
                                                     }
 
                                                     return (
                                                         <td
-                                                            className="border-b border-r border-slate-100 p-1 align-top last:border-r-0"
+                                                            className="border-r border-t border-r-slate-100 border-t-slate-200 p-1 align-top last:border-r-0"
                                                             key={ground.id}
-                                                            rowSpan={cluster.endHour - cluster.startHour}
+                                                            rowSpan={cluster.endSlot - cluster.startSlot}
                                                         >
                                                             <div className="flex h-full flex-col gap-1">
                                                                 {cluster.bookings.map((booking) => {
