@@ -3,21 +3,34 @@
  *
  *   1. In .env set TURSO_DATABASE_URL=libsql://...turso.io and TURSO_AUTH_TOKEN=...
  *   2. npm run db:copy-to-turso            (or: npm run db:copy-to-turso -- path/to/other.db)
+ *      npm run db:copy-to-turso -- --reset   first DELETES every table in the Turso database
  *
  * Copies every table, index and row, keeps ids and hidden rowids (payments and extra items
  * are looked up by rowid), and keeps the autoincrement counters so ids are never reused.
- * Refuses to run if the Turso database already has tables.
+ * Without --reset it refuses to run if the Turso database already has tables.
+ * The local source database is only read, never changed.
  */
 import "dotenv/config";
 
 import { createClient, type InArgs, type InStatement } from "@libsql/client";
 
-const sourcePath = process.argv[2] ?? "sqlite.db";
+const args = process.argv.slice(2);
+const reset = args.includes("--reset");
+const sourcePath = args.find((arg) => !arg.startsWith("--")) ?? "sqlite.db";
 const targetUrl = process.env.TURSO_DATABASE_URL;
 const targetToken = process.env.TURSO_AUTH_TOKEN;
 const BATCH_SIZE = 100;
 
 type SchemaEntry = { type: string; name: string; sql: string };
+
+// What the script is doing right now, so a failure says exactly where it happened.
+let currentStep = "starting";
+let currentSql = "";
+function step(label: string, sql = "") {
+    currentStep = label;
+    currentSql = sql;
+    console.log(`- ${label}`);
+}
 
 async function main() {
     // file: targets are allowed only for a local dry run of this script.
@@ -29,11 +42,49 @@ async function main() {
     const target = createClient({ url: targetUrl, authToken: targetToken });
 
     try {
-        const existing = await target.execute(
-            "select count(*) as n from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '_litestream%' and name not like 'libsql_%'",
-        );
-        if (Number(existing.rows[0]?.n) > 0) {
-            throw new Error("The Turso database is not empty. Create a new empty database and try again.");
+        step("Connecting to Turso (select 1)", "select 1");
+        await target.execute("select 1");
+
+        const listTargetTables = async () =>
+            (
+                await target.execute(
+                    "select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '_litestream%' and name not like 'libsql_%'",
+                )
+            ).rows.map((row) => String(row.name));
+
+        step("Checking what is already in Turso", "select name from sqlite_master ...");
+        const existingTables = await listTargetTables();
+        if (existingTables.length > 0 && !reset) {
+            throw new Error(
+                `The Turso database already has ${existingTables.length} table(s). Run with --reset to delete them and upload again.`,
+            );
+        }
+
+        if (existingTables.length > 0) {
+            console.log("--reset: deleting everything currently in the Turso database:");
+            for (const name of existingTables) {
+                const count = await target.execute(`select count(*) as n from "${name}"`);
+                console.log(`  ${name}: ${count.rows[0].n} rows`);
+            }
+            // Drop tables one at a time; a table still referenced by another is retried next pass.
+            let remaining = existingTables;
+            let lastError: unknown = null;
+            for (let pass = 0; remaining.length > 0 && pass < 10; pass++) {
+                for (const name of remaining) {
+                    step(`Deleting table ${name}`, `drop table if exists "${name}"`);
+                    try {
+                        await target.execute(`drop table if exists "${name}"`);
+                    } catch (error) {
+                        lastError = error;
+                    }
+                }
+                remaining = await listTargetTables();
+            }
+            if (remaining.length > 0) {
+                if (lastError) throw lastError;
+                throw new Error(`Could not delete: ${remaining.join(", ")}`);
+            }
+            console.log("Turso database is now empty.");
         }
 
         const schema = (
@@ -63,7 +114,10 @@ async function main() {
         };
         tables.forEach((table) => visit(table.name));
 
-        await target.batch(ordered.map((table) => table.sql), "write");
+        for (const table of ordered) {
+            step(`Creating table ${table.name}`, table.sql);
+            await target.execute(table.sql);
+        }
         console.log(`Created ${ordered.length} tables.`);
 
         for (const table of ordered) {
@@ -91,30 +145,41 @@ async function main() {
             }));
 
             for (let index = 0; index < statements.length; index += BATCH_SIZE) {
+                step(
+                    `Copying ${table.name} rows ${index + 1}-${Math.min(index + BATCH_SIZE, statements.length)}`,
+                    `insert into "${table.name}" (${insertColumns}) values (${placeholders})`,
+                );
                 await target.batch(statements.slice(index, index + BATCH_SIZE), "write");
             }
             console.log(`  ${table.name}: ${rows.length} rows`);
         }
 
-        if (others.length > 0) {
-            await target.batch(others.map((entry) => entry.sql), "write");
-            console.log(`Created ${others.length} indexes/triggers.`);
+        for (const entry of others) {
+            step(`Creating ${entry.type} ${entry.name}`, entry.sql);
+            await target.execute(entry.sql);
         }
 
         // Keep autoincrement counters so deleted ids are not handed out again.
         const hasSequence = await source.execute("select 1 from sqlite_master where name = 'sqlite_sequence'");
         if (hasSequence.rows.length > 0) {
             const sequences = (await source.execute("select name, seq from sqlite_sequence")).rows;
-            await target.batch(
-                sequences.map((sequence) => ({
-                    sql: "update sqlite_sequence set seq = max(seq, ?) where name = ?",
-                    args: [sequence.seq, sequence.name] as InArgs,
-                })),
-                "write",
-            );
+            step("Restoring id counters", "update sqlite_sequence set seq = max(seq, ?) where name = ?");
+            try {
+                await target.batch(
+                    sequences.map((sequence) => ({
+                        sql: "update sqlite_sequence set seq = max(seq, ?) where name = ?",
+                        args: [sequence.seq, sequence.name] as InArgs,
+                    })),
+                    "write",
+                );
+            } catch (error) {
+                // Not essential: new ids still continue after the highest existing id.
+                console.warn(`  (skipped: ${error instanceof Error ? error.message : error})`);
+            }
         }
 
         // Verify: same row count in every table.
+        step("Verifying row counts");
         let mismatches = 0;
         for (const table of ordered) {
             const [from, to] = await Promise.all([
@@ -126,11 +191,15 @@ async function main() {
                 console.error(`  MISMATCH ${table.name}: local ${from.rows[0].n}, Turso ${to.rows[0].n}`);
             }
         }
-        const foreignKeys = await target.execute("pragma foreign_keys");
         console.log(
             mismatches === 0 ? "Done. Every table has the same number of rows in Turso." : `${mismatches} table(s) differ.`,
         );
-        console.log(`Foreign keys enforced on Turso: ${Number(foreignKeys.rows[0]?.foreign_keys) === 1 ? "yes" : "no"}`);
+        try {
+            const foreignKeys = await target.execute("pragma foreign_keys");
+            console.log(`Foreign keys enforced on Turso: ${Number(foreignKeys.rows[0]?.foreign_keys) === 1 ? "yes" : "no"}`);
+        } catch {
+            console.log("Foreign keys enforced on Turso: unknown (pragma not supported)");
+        }
         if (mismatches > 0) process.exitCode = 1;
     } finally {
         source.close();
@@ -139,6 +208,25 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-    console.error("Copy failed:", error instanceof Error ? error.message : error);
+    console.error("");
+    console.error(`Copy failed during: ${currentStep}`);
+    if (currentSql) console.error(`Statement: ${currentSql.replace(/\s+/g, " ").slice(0, 400)}`);
+    // Print every detail the server/client gave (never the token: it is not part of errors).
+    let cause: unknown = error;
+    for (let depth = 0; cause && depth < 5; depth++) {
+        if (cause instanceof Error) {
+            const extra = cause as Error & { code?: unknown; rawCode?: unknown; status?: unknown };
+            console.error(
+                `  ${cause.name}: ${cause.message}` +
+                    (extra.code !== undefined ? ` [code=${String(extra.code)}]` : "") +
+                    (extra.rawCode !== undefined ? ` [rawCode=${String(extra.rawCode)}]` : "") +
+                    (extra.status !== undefined ? ` [status=${String(extra.status)}]` : ""),
+            );
+            cause = (cause as Error & { cause?: unknown }).cause;
+        } else {
+            console.error(`  ${String(cause)}`);
+            break;
+        }
+    }
     process.exitCode = 1;
 });
