@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { AutoRefresh } from "@/components/booking/auto-refresh";
+import { AutoSubmitDateInput, AutoSubmitSelect } from "@/components/booking/auto-submit-fields";
 
 import type { ScheduleBooking, ScheduleGroundGroup } from "@/lib/bookings/schedule";
 
@@ -199,9 +200,11 @@ export function GroundSchedule({
                             {turfOptions && (
                                 <label className="text-sm font-medium text-slate-700">
                                     <span className="sr-only">Turf</span>
-                                    <select
+                                    {/* key: re-mount on navigation so the shown venue always matches the page */}
+                                    <AutoSubmitSelect
                                         className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900"
                                         defaultValue={selectedTurfId}
+                                        key={`turf-${selectedTurfId}`}
                                         name="turf"
                                     >
                                         {turfOptions.map((option) => (
@@ -209,16 +212,16 @@ export function GroundSchedule({
                                                 {option.name ?? `Turf ${option.id}`}
                                             </option>
                                         ))}
-                                    </select>
+                                    </AutoSubmitSelect>
                                 </label>
                             )}
                             <label className="text-sm font-medium text-slate-700">
                                 <span className="sr-only">Date</span>
-                                <input
+                                <AutoSubmitDateInput
                                     className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900"
                                     defaultValue={date}
+                                    key={`date-${date}`}
                                     name="date"
-                                    type="date"
                                 />
                             </label>
                             <button

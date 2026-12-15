@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { AutoRefresh } from "@/components/booking/auto-refresh";
+import { AutoSubmitDateInput } from "@/components/booking/auto-submit-fields";
 
 import { OPEN_HOURS_PER_GROUND, type VenueOverview } from "@/lib/bookings/venue-overview";
 
@@ -77,11 +78,11 @@ export function AdminPanel({
                         <form action="/admin" className="flex items-end gap-2" method="get">
                             <label className="text-sm font-medium text-slate-700">
                                 <span className="sr-only">Date</span>
-                                <input
+                                <AutoSubmitDateInput
                                     className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900"
                                     defaultValue={date}
+                                    key={`date-${date}`}
                                     name="date"
-                                    type="date"
                                 />
                             </label>
                             <button
