@@ -56,7 +56,9 @@ export function MoreDatesPicker({
         <section className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-sm font-semibold text-slate-900">More dates (optional)</h2>
-                <p className="text-xs text-slate-500">Same customer, time and grounds — one booking per date</p>
+                <p className="text-xs text-slate-500">
+                    Extra days on top of the date above — same customer, time and grounds, one booking per date
+                </p>
             </div>
 
             <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -75,7 +77,8 @@ export function MoreDatesPicker({
                 </label>
                 <button
                     className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
-                    disabled={!DATE_PATTERN.test(pickedDate)}
+                    disabled={!hasMainDate || !DATE_PATTERN.test(pickedDate)}
+                    title={hasMainDate ? undefined : "Pick the booking date first"}
                     onClick={() => {
                         addDates([pickedDate]);
                         setPickedDate("");
@@ -127,13 +130,17 @@ export function MoreDatesPicker({
                 </button>
             </div>
 
+            {!hasMainDate && (
+                <p className="mt-2 text-xs font-medium text-amber-700">Choose the booking date above first.</p>
+            )}
             {hint && <p className="mt-2 text-xs text-amber-700">{hint}</p>}
 
             {dates.length > 0 && (
                 <div className="mt-3">
                     <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            {dates.length} extra {dates.length === 1 ? "date" : "dates"}
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                            Bookings will be made on {dates.length + (hasMainDate ? 1 : 0)}{" "}
+                            {dates.length + (hasMainDate ? 1 : 0) === 1 ? "date" : "dates"}
                         </p>
                         <button
                             className="text-xs font-semibold text-slate-600 hover:text-red-700"
@@ -144,6 +151,14 @@ export function MoreDatesPicker({
                         </button>
                     </div>
                     <ul className="mt-2 flex flex-wrap gap-2">
+                        {hasMainDate && (
+                            <li className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-sm font-medium text-emerald-900">
+                                {formatBookingDate(mainDate)}
+                                <span className="rounded bg-emerald-600 px-1.5 py-px text-[10px] font-bold uppercase text-white">
+                                    Main date
+                                </span>
+                            </li>
+                        )}
                         {dates.map((date) => (
                             <li
                                 className="flex items-center gap-1 rounded-full bg-indigo-50 py-1 pl-3 pr-1 text-sm text-indigo-800"

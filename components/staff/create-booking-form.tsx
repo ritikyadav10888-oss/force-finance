@@ -216,7 +216,8 @@ export function CreateBookingForm({
     const bookedCount = availableGrounds.filter((ground) => findClash(ground.id)).length;
     const editBookingId = editBooking?.id;
     const otherDates = isEditing ? [] : extraDates.filter((date) => date !== selectedDate);
-    const bookingDateCount = 1 + otherDates.length;
+    // The date picked above counts only once it is chosen; extra dates add one booking each.
+    const bookingDateCount = (/^\d{4}-\d{2}-\d{2}$/.test(selectedDate ?? "") ? 1 : 0) + otherDates.length;
 
     useEffect(() => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
@@ -708,7 +709,7 @@ export function CreateBookingForm({
                 <p className="text-xl font-bold text-indigo-700">
                     ₹
                     {(
-                        Number(totalPrice || 0) * bookingDateCount +
+                        Number(totalPrice || 0) * Math.max(1, bookingDateCount) +
                         (editBooking?.additionalTotal ?? 0)
                     ).toLocaleString("en-IN")}
                 </p>
