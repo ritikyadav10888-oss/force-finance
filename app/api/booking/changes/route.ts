@@ -15,8 +15,11 @@ export async function GET() {
 
     const version = await getBookingsVersion();
 
+    // Include the active venue: switching venue (in any tab) then reloads open pages too.
+    const venue = user.role === "STAFF" ? `:venue-${user.turfId ?? "none"}` : "";
+
     return Response.json(
-        { version: version === null ? null : String(version) },
+        { version: version === null ? null : `${version}${venue}` },
         { headers: { "Cache-Control": "no-store" } },
     );
 }

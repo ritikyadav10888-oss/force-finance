@@ -1,13 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export type VenueOption = { id: number; name: string };
 
 /** Lets a staff login that manages several venues pick the one they are working on. */
 export function VenueSwitcher({ venues, activeId }: { venues: VenueOption[]; activeId: number | null }) {
-    const router = useRouter();
     const [isSwitching, setIsSwitching] = useState(false);
     const [error, setError] = useState(false);
 
@@ -22,14 +20,22 @@ export function VenueSwitcher({ venues, activeId }: { venues: VenueOption[]; act
             });
             if (!response.ok) {
                 setError(true);
+                setIsSwitching(false);
                 return;
             }
-            // Leave any booking of the previous venue and reload with the new venue.
-            router.push("/staff");
-            router.refresh();
+            // Reload with the new venue. Ground filters and open bookings belong to the old
+            // venue, so only the page itself (and the schedule's date) carries over.
+            const { pathname, searchParams } = new URL(window.location.href);
+            const date = searchParams.get("date");
+            const target =
+                pathname === "/staff/schedule"
+                    ? `/staff/schedule${date ? `?date=${encodeURIComponent(date)}` : ""}`
+                    : pathname === "/staff/booking"
+                      ? "/staff/booking"
+                      : "/staff";
+            window.location.assign(target);
         } catch {
             setError(true);
-        } finally {
             setIsSwitching(false);
         }
     }
