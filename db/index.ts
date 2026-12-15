@@ -10,7 +10,12 @@ import * as schema from "./model";
  * If DATABASE_URL is not set, the TURSO_DATABASE_URL / TURSO_AUTH_TOKEN variables that
  * Vercel's Turso integration adds are used instead.
  */
-const usesTursoVariables = !process.env.DATABASE_URL;
+const isRemoteUrl = (value: string | undefined) => Boolean(value && /^(libsql|https?|wss?):/i.test(value));
+// On Vercel a local SQLite file can never work (each server starts empty), so a file
+// DATABASE_URL copied from a local .env is ignored there in favour of the Turso settings.
+const ignoreLocalFileOnVercel =
+    Boolean(process.env.VERCEL) && !isRemoteUrl(process.env.DATABASE_URL) && isRemoteUrl(process.env.TURSO_DATABASE_URL);
+const usesTursoVariables = !process.env.DATABASE_URL || ignoreLocalFileOnVercel;
 const rawUrl = usesTursoVariables ? process.env.TURSO_DATABASE_URL : process.env.DATABASE_URL;
 const authToken = usesTursoVariables ? process.env.TURSO_AUTH_TOKEN : process.env.DATABASE_AUTH_TOKEN;
 
