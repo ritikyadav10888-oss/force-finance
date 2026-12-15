@@ -7,6 +7,7 @@ const adminActions = [
     { href: "/admin", label: "Venues" },
     { href: "/admin/schedule", label: "Schedule" },
     { href: "/admin/bookings", label: "Bookings" },
+    { href: "/admin/users", label: "Staff" },
     { href: "/admin/create-user", label: "Create User" },
     { href: "/admin/create-turf", label: "Create Turf" },
     { href: "/admin/create-ground", label: "Create Turf Ground" },

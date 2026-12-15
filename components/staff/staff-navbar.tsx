@@ -3,16 +3,26 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { VenueSwitcher, type VenueOption } from "@/components/staff/venue-switcher";
+
 const staffActions = [
     { href: "/staff/schedule", label: "Schedule" },
     { href: "/staff/booking", label: "Create Booking" },
 ];
 
-export function StaffNavbar() {
+export function StaffNavbar({
+    venues = [],
+    activeVenueId = null,
+}: {
+    /** Venues this login manages; a switcher is shown when there is more than one. */
+    venues?: VenueOption[];
+    activeVenueId?: number | null;
+} = {}) {
     const pathname = usePathname();
 
     return (
         <>
+            {venues.length > 1 && <VenueSwitcher activeId={activeVenueId} venues={venues} />}
             {staffActions.map((action) => {
                 const isActive =
                     pathname === action.href || pathname.startsWith(`${action.href}/`);
