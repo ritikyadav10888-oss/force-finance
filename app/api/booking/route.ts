@@ -177,6 +177,7 @@ export async function POST(request: Request) {
                     total: validation.data.total,
                     paymentStatus: "PENDING",
                     platform: validation.data.platform,
+                    note: validation.data.note || null,
                 })
                 .returning({ id: bookings.id })
                 .all();

@@ -332,6 +332,14 @@ export function GroundSchedule({
                                                                                     ? `Paid ${currency.format(booking.total)}`
                                                                                     : `${currency.format(booking.total - booking.amountPaid)} due`}
                                                                             </span>
+                                                                            {booking.note && (
+                                                                                <span
+                                                                                    className="mt-0.5 line-clamp-2 block whitespace-normal break-words text-xs italic text-slate-600"
+                                                                                    title={booking.note}
+                                                                                >
+                                                                                    Note: {booking.note}
+                                                                                </span>
+                                                                            )}
                                                                         </Link>
                                                                     );
                                                                 })}

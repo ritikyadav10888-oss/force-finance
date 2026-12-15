@@ -7,6 +7,7 @@ import {
     AdditionalItemForm,
     RemoveAdditionalItemButton,
 } from "@/components/booking/additional-item-form";
+import { BookingNoteEditor } from "@/components/booking/booking-note-editor";
 import { DeleteBookingButton } from "@/components/booking/delete-booking-button";
 import { PaymentRecords } from "@/components/booking/payment-records";
 import { db } from "@/db";
@@ -71,6 +72,7 @@ async function BookingDetails({
             totalAmountPaid: bookings.totalAmountPaid,
             paymentStatus: bookings.paymentStatus,
             platform: bookings.platform,
+            note: bookings.note,
             turfName: turf.name,
             turfAddress: turf.address,
             createdBy: users.username,
@@ -205,6 +207,8 @@ async function BookingDetails({
                         />
                     </dl>
                 </section>
+
+                <BookingNoteEditor bookingId={booking.id} initialNote={booking.note} />
 
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div className="border-b border-slate-100 px-6 py-5">

@@ -28,5 +28,8 @@ export const bookings = sqliteTable("bookings", {
 
     platform: text("booking_from", {
         enum: AVAILABLEPLATFORMS
-    }).default("GROUNDS")
+    }).default("GROUNDS"),
+
+    // Free-text note added by staff when creating the booking; can be edited later.
+    note: text("note"),
 });

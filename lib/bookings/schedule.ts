@@ -14,6 +14,7 @@ export type ScheduleBooking = {
     total: number;
     amountPaid: number;
     platform: string | null;
+    note: string | null;
     groundIds: number[];
 };
 
@@ -28,7 +29,7 @@ export type ScheduleGroundGroup = {
 };
 
 /** "Turf 3" -> "Turf", "Mitti Wicket 1" -> "Mitti Wicket", "T-2" -> "T". */
-function groupLabel(groundName: string): string {
+export function groupLabel(groundName: string): string {
     const label = groundName.replace(/[\s-]*\d+\s*$/, "").trim();
     return label || groundName;
 }
@@ -74,6 +75,7 @@ export async function getDaySchedule(turfId: number, date: string) {
             endTime: bookings.endTime,
             total: bookings.total,
             platform: bookings.platform,
+            note: bookings.note,
             amountPaid: sql<number>`coalesce(sum(${paymentRecords.amount}), 0)`,
         })
         .from(bookings)

@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import {
+    BOOKING_NOTE_MAX_LENGTH,
     createBookingValidator,
     type CreateBookingFormInput,
     type CreateBookingFormValues,
@@ -104,6 +105,7 @@ export function CreateBookingForm() {
             contactNumber: "",
             total: "",
             platform: "",
+            note: "",
         },
     });
 
@@ -534,6 +536,24 @@ export function CreateBookingForm() {
                     <label className="block text-sm font-medium text-slate-700">
                         Total price (₹)
                         <input {...field} className={fieldClassName} min="0" max="1000000" step="1" type="number" />
+                        {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
+                    </label>
+                )}
+            />
+
+            <Controller
+                name="note"
+                control={control}
+                render={({ field, fieldState: { error } }) => (
+                    <label className="block text-sm font-medium text-slate-700">
+                        Note <span className="font-normal text-slate-500">(optional)</span>
+                        <textarea
+                            {...field}
+                            className={fieldClassName}
+                            maxLength={BOOKING_NOTE_MAX_LENGTH}
+                            placeholder="e.g. Advance via GPay, bring own bats, birthday team…"
+                            rows={3}
+                        />
                         {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
                     </label>
                 )}

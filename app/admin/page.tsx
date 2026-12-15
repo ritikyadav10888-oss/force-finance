@@ -1,28 +1,29 @@
 import { Suspense } from "react";
 
-import { db } from "@/db";
-import { turf } from "@/db/model/turf.model";
-import { turfPlatform } from "@/db/model/turfPlatform.model";
-import { getCurrentUserForRole } from "@/lib/auth/current-user";
 import { AdminPanel } from "@/components/admin/admin-panel";
+import { getCurrentUserForRole } from "@/lib/auth/current-user";
+import { getTodayDateString, parseDate } from "@/lib/bookings/date-range";
+import { getVenueOverview } from "@/lib/bookings/venue-overview";
 
-export default function AdminPage() {
+type SearchParams = { [key: string]: string | string[] | undefined };
+
+export default function AdminPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
     return (
         <Suspense fallback={<AdminLoading />}>
-            <AdminPageContent />
+            <AdminPageContent searchParams={searchParams} />
         </Suspense>
     );
 }
 
-async function AdminPageContent() {
+async function AdminPageContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
     await getCurrentUserForRole("ADMIN");
 
-    const [turfs, platforms] = await Promise.all([
-        db.select().from(turf).all(),
-        db.select().from(turfPlatform).all(),
-    ]);
+    const params = await searchParams;
+    const today = getTodayDateString();
+    const date = parseDate(typeof params.date === "string" ? params.date : "") || today;
+    const venues = await getVenueOverview(date);
 
-    return <AdminPanel initialTurfs={turfs} initialPlatforms={platforms} />;
+    return <AdminPanel date={date} today={today} venues={venues} />;
 }
 
 function AdminLoading() {

@@ -2,6 +2,21 @@ import { z } from "zod";
 
 import { AVAILABLEPLATFORMS } from "@/db/model/constants";
 
+export const BOOKING_NOTE_MAX_LENGTH = 500;
+
+const noteField = z
+    .string()
+    .trim()
+    .max(BOOKING_NOTE_MAX_LENGTH, `Note can be at most ${BOOKING_NOTE_MAX_LENGTH} characters.`)
+    .optional();
+
+export const updateBookingNoteValidator = z.object({
+    note: z
+        .string()
+        .trim()
+        .max(BOOKING_NOTE_MAX_LENGTH, `Note can be at most ${BOOKING_NOTE_MAX_LENGTH} characters.`),
+});
+
 export const createBookingValidator = z.object({
     turfId: z.coerce.number<string>().int().positive("Select a turf."),
     turfPlatformIds: z
@@ -35,6 +50,7 @@ export const createBookingValidator = z.object({
         .nonnegative("Total price cannot be negative.")
         .max(1_000_000, "Total price is too high."),
     platform: z.string().min(1, "Select a booking platform.").pipe(z.enum(AVAILABLEPLATFORMS)),
+    note: noteField,
 }).refine(
     ({ startTime, endTime }) => startTime < endTime,
     {

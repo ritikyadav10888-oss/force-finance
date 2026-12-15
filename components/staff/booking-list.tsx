@@ -10,6 +10,7 @@ type Booking = {
     id: number;
     name: string;
     contactNumber: string;
+    note?: string | null;
     date: string;
     total: number;
     amountPaid: number;
@@ -656,6 +657,19 @@ function BookingCard({
                         >
                             {booking.contactNumber}
                         </a>
+                        {booking.note && (
+                            <>
+                                <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                                    Note
+                                </p>
+                                <p
+                                    className="mt-0.5 line-clamp-3 whitespace-pre-wrap break-words text-sm text-slate-700"
+                                    title={booking.note}
+                                >
+                                    {booking.note}
+                                </p>
+                            </>
+                        )}
                     </div>
                 </div>
 

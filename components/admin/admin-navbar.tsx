@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const adminActions = [
+    { href: "/admin", label: "Venues" },
     { href: "/admin/schedule", label: "Schedule" },
     { href: "/admin/bookings", label: "Bookings" },
     { href: "/admin/create-user", label: "Create User" },
@@ -18,7 +19,9 @@ export function AdminNavbar() {
         <>
             {adminActions.map((action) => {
                 const isActive =
-                    pathname === action.href || pathname.startsWith(`${action.href}/`);
+                    action.href === "/admin"
+                        ? pathname === "/admin"
+                        : pathname === action.href || pathname.startsWith(`${action.href}/`);
 
                 return (
                     <Link

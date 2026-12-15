@@ -158,6 +158,7 @@ async function AdminBookingsContent({
             id: bookings.id,
             name: bookings.name,
             contactNumber: bookings.contactNumber,
+            note: bookings.note,
             date: bookings.date,
             total: bookings.total,
             amountPaid: paidAmount,
