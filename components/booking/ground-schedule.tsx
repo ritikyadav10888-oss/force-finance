@@ -150,6 +150,16 @@ export function GroundSchedule({
     const dayHref = (target: string) => `${basePath}?date=${target}${turfParam}`;
     const highlightedBooking = bookings.find((booking) => booking.id === highlightBookingId);
 
+    const groundNames = new Map<number, string>();
+    for (const group of groups) {
+        for (const ground of group.grounds) groundNames.set(ground.id, ground.name ?? `Ground ${ground.id}`);
+    }
+    const clusterAt = (groundId: number, slot: number) =>
+        (clustersByGround.get(groundId) ?? []).find((cluster) => slot >= cluster.startSlot && slot < cluster.endSlot);
+    /** Same rows and same bookings: neighbouring grounds with equal keys are drawn as one wide block. */
+    const clusterKey = (cluster: Cluster) =>
+        `${cluster.startSlot}-${cluster.endSlot}-${cluster.bookings.map((booking) => booking.id).join(",")}`;
+
     // On today's schedule, mark the half-hour row that is happening right now (India time).
     let nowSlot: number | null = null;
     if (date === today) {
@@ -369,11 +379,8 @@ export function GroundSchedule({
                                                             )}
                                                         </span>
                                                     </th>
-                                                    {group.grounds.map((ground) => {
-                                                        const clusters = clustersByGround.get(ground.id) ?? [];
-                                                        const cluster = clusters.find(
-                                                            (candidate) => slot >= candidate.startSlot && slot < candidate.endSlot,
-                                                        );
+                                                    {group.grounds.map((ground, groundIndex) => {
+                                                        const cluster = clusterAt(ground.id, slot);
 
                                                         if (!cluster) {
                                                             return (
@@ -388,9 +395,23 @@ export function GroundSchedule({
                                                             return null; // covered by the rowSpan cell above
                                                         }
 
+                                                        // One booking on neighbouring grounds: draw a single block across them.
+                                                        const key = clusterKey(cluster);
+                                                        const previous = groundIndex > 0 ? clusterAt(group.grounds[groundIndex - 1].id, slot) : undefined;
+                                                        if (previous && clusterKey(previous) === key) {
+                                                            return null; // part of the wide block to the left
+                                                        }
+                                                        let colSpan = 1;
+                                                        while (groundIndex + colSpan < group.grounds.length) {
+                                                            const next = clusterAt(group.grounds[groundIndex + colSpan].id, slot);
+                                                            if (!next || clusterKey(next) !== key) break;
+                                                            colSpan += 1;
+                                                        }
+
                                                         return (
                                                             <td
                                                                 className={`border-r border-r-slate-200 p-1 align-top last:border-r-0 ${rowBorder}`}
+                                                                colSpan={colSpan}
                                                                 key={ground.id}
                                                                 rowSpan={cluster.endSlot - cluster.startSlot}
                                                             >
@@ -419,6 +440,14 @@ export function GroundSchedule({
                                                                                 <span className="block text-xs font-medium text-slate-700">
                                                                                     {formatTime(booking.startTime)}–{formatTime(booking.endTime)}
                                                                                 </span>
+                                                                                {booking.groundIds.length > 1 && (
+                                                                                    <span className="mt-0.5 block whitespace-normal text-xs font-semibold text-indigo-800">
+                                                                                        One booking · {booking.groundIds.length} grounds:{" "}
+                                                                                        {booking.groundIds
+                                                                                            .map((id) => groundNames.get(id) ?? `Ground ${id}`)
+                                                                                            .join(" + ")}
+                                                                                    </span>
+                                                                                )}
                                                                                 <span
                                                                                     className={`mt-0.5 inline-block rounded px-1.5 py-px text-xs font-bold ${
                                                                                         isPaid
