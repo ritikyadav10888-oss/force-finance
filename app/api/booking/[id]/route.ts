@@ -20,8 +20,8 @@ export async function DELETE(
     }
 
     try {
-        const deleted = db.transaction((transaction) => {
-            const booking = transaction
+        const deleted = await db.transaction(async (transaction) => {
+            const booking = await transaction
                 .select({
                     id: bookings.id,
                     total: bookings.total,
@@ -44,7 +44,7 @@ export async function DELETE(
                 return "paid" as const;
             }
 
-            transaction
+            await transaction
                 .delete(bookings)
                 .where(
                     and(

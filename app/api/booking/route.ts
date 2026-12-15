@@ -54,7 +54,7 @@ export async function GET(request: Request) {
 
     const busy = date === null
         ? []
-        : db
+        : await db
             .select({
                 turfPlatformId: bookingTurfPlatforms.turfPlatformId,
                 startTime: bookings.startTime,
@@ -136,10 +136,10 @@ export async function POST(request: Request) {
     }
 
     try {
-        const booking = db.transaction((transaction) => {
+        const booking = await db.transaction(async (transaction) => {
             // Two time ranges overlap when each one starts before the other ends.
             // Checked inside the transaction so two staff cannot book the same slot at once.
-            const clash = transaction
+            const clash = await transaction
                 .select({
                     groundName: turfPlatform.name,
                     startTime: bookings.startTime,
@@ -164,7 +164,7 @@ export async function POST(request: Request) {
                 );
             }
 
-            const [createdBooking] = transaction
+            const [createdBooking] = await transaction
                 .insert(bookings)
                 .values({
                     turfId,
@@ -185,7 +185,7 @@ export async function POST(request: Request) {
                 throw new Error("Booking insert returned no row.");
             }
 
-            transaction
+            await transaction
                 .insert(bookingTurfPlatforms)
                 .values(
                     validation.data.turfPlatformIds.map((turfPlatformId) => ({

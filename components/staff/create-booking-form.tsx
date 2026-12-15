@@ -13,6 +13,7 @@ import { getApiError, isRecord } from "@/components/admin/forms/admin-form-utils
 import { AVAILABLEPLATFORMS, TURFPLATFORMTYPE } from "@/db/model/constants";
 import { icons } from "@/constants/icons";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 
 type TurfOption = {
     id: number;
@@ -41,7 +42,20 @@ function isBusySlot(value: unknown): value is BusySlot {
     );
 }
 
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const TIME_PATTERN = /^(([01]\d|2[0-3]):[0-5]\d|24:00)$/;
+
+// Hourly slots like the booking sheets: start 6am–11pm, end 7am–12am (midnight is "24:00").
+const FIRST_HOUR = 6;
+const LAST_HOUR = 24;
+const toTimeValue = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
+function formatHourLabel(hour: number): string {
+    const normalized = hour % 24;
+    const suffix = normalized < 12 ? "am" : "pm";
+    const label = `${normalized % 12 === 0 ? 12 : normalized % 12}${suffix}`;
+    return hour === 24 ? `${label} (midnight)` : label;
+}
+const START_HOURS = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, index) => FIRST_HOUR + index);
+const END_HOURS = START_HOURS.map((hour) => hour + 1);
 
 function isTurfPlatformType(value: unknown): value is (typeof TURFPLATFORMTYPE)[number] {
     return typeof value === "string" && TURFPLATFORMTYPE.some((type) => type === value);
@@ -65,6 +79,7 @@ const fieldClassName =
     "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
 export function CreateBookingForm() {
+    const router = useRouter();
     const [turfs, setTurfs] = useState<TurfOption[]>([]);
     const [grounds, setGrounds] = useState<GroundOption[]>([]);
     const [isLoadingOptions, setIsLoadingOptions] = useState(true);
@@ -74,7 +89,6 @@ export function CreateBookingForm() {
     const {
         control,
         handleSubmit,
-        reset,
         resetField,
         setValue,
         formState: { isSubmitting },
@@ -235,8 +249,9 @@ export function CreateBookingForm() {
                 throw new Error("The server returned an invalid booking.");
             }
 
-            reset();
-            setMessage("Booking created successfully.");
+            // Show the new booking on that day's schedule, where its grounds are now occupied.
+            setMessage("Booking created. Opening the schedule...");
+            router.push(`/staff/schedule?date=${values.date}&created=${result.booking.id}`);
         } catch (error) {
             setRequestError(error instanceof Error ? error.message : "Could not create booking.");
         }
@@ -463,7 +478,27 @@ export function CreateBookingForm() {
                     render={({ field, fieldState: { error } }) => (
                         <label className="block text-sm font-medium text-slate-700">
                             Start time
-                            <input {...field} className={fieldClassName} type="time" />
+                            <select
+                                {...field}
+                                className={fieldClassName}
+                                onChange={(event) => {
+                                    field.onChange(event);
+                                    // Keep the end after the start: default to a one-hour slot.
+                                    const start = event.target.value;
+                                    if (start && (!endTime || endTime <= start)) {
+                                        setValue("endTime", toTimeValue(Number(start.slice(0, 2)) + 1), {
+                                            shouldValidate: true,
+                                        });
+                                    }
+                                }}
+                            >
+                                <option value="">Select start</option>
+                                {START_HOURS.map((hour) => (
+                                    <option key={hour} value={toTimeValue(hour)}>
+                                        {formatHourLabel(hour)}
+                                    </option>
+                                ))}
+                            </select>
                             {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
                         </label>
                     )}
@@ -474,7 +509,18 @@ export function CreateBookingForm() {
                     render={({ field, fieldState: { error } }) => (
                         <label className="block text-sm font-medium text-slate-700">
                             End time
-                            <input {...field} className={fieldClassName} type="time" />
+                            <select {...field} className={fieldClassName}>
+                                <option value="">Select end</option>
+                                {END_HOURS.map((hour) => (
+                                    <option
+                                        disabled={Boolean(startTime) && toTimeValue(hour) <= startTime}
+                                        key={hour}
+                                        value={toTimeValue(hour)}
+                                    >
+                                        {formatHourLabel(hour)}
+                                    </option>
+                                ))}
+                            </select>
                             {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
                         </label>
                     )}

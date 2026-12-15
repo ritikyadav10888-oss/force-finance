@@ -1,27 +1,39 @@
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { resolve } from "node:path";
+import { createClient, type Client } from "@libsql/client";
+import { drizzle } from "drizzle-orm/libsql";
 
 import * as schema from "./model";
 
-const databaseUrl = process.env.DATABASE_URL;
+/**
+ * DATABASE_URL is either
+ *  - a Turso database: "libsql://<db>-<org>.turso.io" (set DATABASE_AUTH_TOKEN too), or
+ *  - a local SQLite file for development: "file:sqlite.db" or just "sqlite.db".
+ * If DATABASE_URL is not set, the TURSO_DATABASE_URL / TURSO_AUTH_TOKEN variables that
+ * Vercel's Turso integration adds are used instead.
+ */
+const usesTursoVariables = !process.env.DATABASE_URL;
+const rawUrl = usesTursoVariables ? process.env.TURSO_DATABASE_URL : process.env.DATABASE_URL;
+const authToken = usesTursoVariables ? process.env.TURSO_AUTH_TOKEN : process.env.DATABASE_AUTH_TOKEN;
 
-if (!databaseUrl) {
-    throw new Error("DATABASE_URL is not configured");
+if (!rawUrl) {
+    throw new Error("DATABASE_URL (or TURSO_DATABASE_URL) is not configured");
 }
 
-const globalForSqlite = globalThis as typeof globalThis & {
-    sqlite?: InstanceType<typeof Database>;
+const url = /^(libsql|https?|wss?|file):/i.test(rawUrl) ? rawUrl : `file:${rawUrl}`;
+
+const globalForDb = globalThis as typeof globalThis & {
+    libsqlClient?: Client;
 };
 
-const databasePath =
-    databaseUrl === ":memory:" ? databaseUrl : resolve(process.cwd(), databaseUrl);
-const sqlite = globalForSqlite.sqlite ?? new Database(databasePath);
+// Reuse one client across hot reloads in development.
+const client =
+    globalForDb.libsqlClient ??
+    createClient({
+        url,
+        authToken: authToken || undefined,
+    });
 
-if (!globalForSqlite.sqlite) {
-    sqlite.pragma("journal_mode = WAL");
-    globalForSqlite.sqlite = sqlite;
+if (process.env.NODE_ENV !== "production") {
+    globalForDb.libsqlClient = client;
 }
-sqlite.pragma("foreign_keys = ON");
 
-export const db = drizzle(sqlite, { schema });
+export const db = drizzle(client, { schema });

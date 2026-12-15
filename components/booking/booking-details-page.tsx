@@ -232,7 +232,7 @@ async function BookingDetails({
                         />
                         <Detail label="Date" value={booking.date} />
                         <Detail label="Start time" value={booking.startTime} />
-                        <Detail label="End time" value={booking.endTime} />
+                        <Detail label="End time" value={booking.endTime === "24:00" ? "00:00 (midnight)" : booking.endTime} />
                         <Detail label="Total duration" value={durationWithGroundCount} />
                         <Detail label="Booking platform" value={booking.platform ?? "GROUNDS"} />
                         <Detail

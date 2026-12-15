@@ -44,8 +44,8 @@ export async function POST(request: Request) {
     }
 
     try {
-        const result = db.transaction((transaction) => {
-            const selectedPayments = transaction
+        const result = await db.transaction(async (transaction) => {
+            const selectedPayments = await transaction
                 .select({
                     bookingId: paymentRecords.bookingId,
                     status: paymentRecords.accountantReviewStatus,
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
                 return false;
             }
 
-            transaction
+            await transaction
                 .update(paymentRecords)
                 .set({ accountantReviewStatus: "REVIEWED" })
                 .where(

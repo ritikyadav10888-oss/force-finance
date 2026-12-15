@@ -332,7 +332,7 @@ export async function AccountantPaymentDashboard({
                                     <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
                                         <BookingDetail label="Date" value={booking.date} />
                                         <BookingDetail label="Start time" value={booking.startTime} />
-                                        <BookingDetail label="End time" value={booking.endTime} />
+                                        <BookingDetail label="End time" value={booking.endTime === "24:00" ? "00:00 (midnight)" : booking.endTime} />
                                         <BookingDetail
                                             label="Total amount"
                                             value={currencyFormatter.format(booking.totalAmount)}

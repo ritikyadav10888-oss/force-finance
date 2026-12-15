@@ -24,12 +24,12 @@ function localDateOffset(daysFromToday: number): string {
     return `${year}-${month}-${day}`;
 }
 
-function getOrCreateTurf(
+async function getOrCreateTurf(
     transaction: Parameters<Parameters<typeof db.transaction>[0]>[0],
     name: string,
     address: string,
-): number {
-    const existing = transaction
+): Promise<number> {
+    const existing = await transaction
         .select({ id: turf.id })
         .from(turf)
         .where(eq(turf.name, name))
@@ -37,7 +37,7 @@ function getOrCreateTurf(
 
     if (existing) return existing.id;
 
-    const created = transaction
+    const created = await transaction
         .insert(turf)
         .values({ name, address })
         .returning({ id: turf.id })
@@ -47,12 +47,12 @@ function getOrCreateTurf(
     return created.id;
 }
 
-function getOrCreateGround(
+async function getOrCreateGround(
     transaction: Parameters<Parameters<typeof db.transaction>[0]>[0],
     name: string,
     turfId: number,
-): number {
-    const existing = transaction
+): Promise<number> {
+    const existing = await transaction
         .select({ id: turfPlatform.id })
         .from(turfPlatform)
         .where(and(eq(turfPlatform.name, name), eq(turfPlatform.turfId, turfId)))
@@ -60,7 +60,7 @@ function getOrCreateGround(
 
     if (existing) return existing.id;
 
-    const created = transaction
+    const created = await transaction
         .insert(turfPlatform)
         .values({ name, turfId })
         .returning({ id: turfPlatform.id })
@@ -70,7 +70,7 @@ function getOrCreateGround(
     return created.id;
 }
 
-function getOrCreateUser(
+async function getOrCreateUser(
     transaction: Parameters<Parameters<typeof db.transaction>[0]>[0],
     input: {
         username: string;
@@ -78,8 +78,8 @@ function getOrCreateUser(
         role: (typeof USER_ROLES)[number];
         turfId: number | null;
     },
-): number {
-    const existing = transaction
+): Promise<number> {
+    const existing = await transaction
         .select({ id: users.id, role: users.role, turfId: users.turfId })
         .from(users)
         .where(eq(users.username, input.username))
@@ -95,7 +95,7 @@ function getOrCreateUser(
                 throw new Error(`Existing "${input.username}" account is assigned to another turf.`);
             }
 
-            transaction
+            await transaction
                 .update(users)
                 .set({ turfId: input.turfId })
                 .where(eq(users.id, existing.id))
@@ -105,7 +105,7 @@ function getOrCreateUser(
         return existing.id;
     }
 
-    const created = transaction
+    const created = await transaction
         .insert(users)
         .values({
             username: input.username,
@@ -120,7 +120,7 @@ function getOrCreateUser(
     return created.id;
 }
 
-function getOrCreateBooking(
+async function getOrCreateBooking(
     transaction: Parameters<Parameters<typeof db.transaction>[0]>[0],
     input: {
         turfId: number;
@@ -134,8 +134,8 @@ function getOrCreateBooking(
         total: number;
         platform: (typeof AVAILABLEPLATFORMS)[number];
     },
-): number {
-    const existing = transaction
+): Promise<number> {
+    const existing = await transaction
         .select({ id: bookings.id })
         .from(bookings)
         .where(
@@ -151,7 +151,7 @@ function getOrCreateBooking(
 
     if (existing) return existing.id;
 
-    const created = transaction
+    const created = await transaction
         .insert(bookings)
         .values({
             turfId: input.turfId,
@@ -170,19 +170,19 @@ function getOrCreateBooking(
         .get();
 
     if (!created) throw new Error(`Failed to create booking for "${input.name}".`);
-    transaction
+    await transaction
         .insert(bookingTurfPlatforms)
         .values({ bookingId: created.id, turfPlatformId: input.groundId })
         .run();
     return created.id;
 }
 
-function ensureAdditionalItem(
+async function ensureAdditionalItem(
     transaction: Parameters<Parameters<typeof db.transaction>[0]>[0],
     bookingId: number,
     item: { name: string; price: number; quantity: number },
-): void {
-    const existing = transaction
+): Promise<void> {
+    const existing = await transaction
         .select({ bookingId: additionalStuffs.bookingId })
         .from(additionalStuffs)
         .where(
@@ -195,8 +195,8 @@ function ensureAdditionalItem(
 
     if (existing) return;
 
-    transaction.insert(additionalStuffs).values({ bookingId, ...item }).run();
-    const booking = transaction
+    await transaction.insert(additionalStuffs).values({ bookingId, ...item }).run();
+    const booking = await transaction
         .select({
             total: bookings.total,
             totalAmountPaid: bookings.totalAmountPaid,
@@ -208,7 +208,7 @@ function ensureAdditionalItem(
     if (!booking) throw new Error(`Booking ${bookingId} was not found after adding an item.`);
 
     const updatedTotal = booking.total + item.price * item.quantity;
-    transaction
+    await transaction
         .update(bookings)
         .set({
             total: updatedTotal,
@@ -219,7 +219,7 @@ function ensureAdditionalItem(
         .run();
 }
 
-function ensurePayment(
+async function ensurePayment(
     transaction: Parameters<Parameters<typeof db.transaction>[0]>[0],
     bookingId: number,
     payment: {
@@ -227,8 +227,8 @@ function ensurePayment(
         paymentMode: (typeof PAYMENTMODE)[number];
         paymentDescription: string;
     },
-): void {
-    const existing = transaction
+): Promise<void> {
+    const existing = await transaction
         .select({ bookingId: paymentRecords.bookingId })
         .from(paymentRecords)
         .where(
@@ -242,16 +242,16 @@ function ensurePayment(
         .get();
 
     if (!existing) {
-        transaction.insert(paymentRecords).values({ bookingId, ...payment }).run();
+        await transaction.insert(paymentRecords).values({ bookingId, ...payment }).run();
     }
 
-    const records = transaction
+    const records = await transaction
         .select({ amount: paymentRecords.amount })
         .from(paymentRecords)
         .where(eq(paymentRecords.bookingId, bookingId))
         .all();
     const totalAmountPaid = records.reduce((sum, record) => sum + record.amount, 0);
-    const booking = transaction
+    const booking = await transaction
         .select({ total: bookings.total })
         .from(bookings)
         .where(eq(bookings.id, bookingId))
@@ -259,7 +259,7 @@ function ensurePayment(
 
     if (!booking) throw new Error(`Booking ${bookingId} was not found after seeding.`);
 
-    transaction
+    await transaction
         .update(bookings)
         .set({
             totalAmountPaid,
@@ -275,45 +275,45 @@ async function main() {
     }
 
     const passwordHash = await hashPassword(DEMO_PASSWORD);
-    const result = db.transaction((transaction) => {
-        const northTurfId = getOrCreateTurf(
+    const result = await db.transaction(async (transaction) => {
+        const northTurfId = await getOrCreateTurf(
             transaction,
             "Seed Demo North Turf",
             "100 Sample Street, North District",
         );
-        const southTurfId = getOrCreateTurf(
+        const southTurfId = await getOrCreateTurf(
             transaction,
             "Seed Demo South Turf",
             "200 Example Avenue, South District",
         );
-        const northGroundId = getOrCreateGround(transaction, "North Court 1", northTurfId);
-        const southGroundId = getOrCreateGround(transaction, "South Court 1", southTurfId);
-        getOrCreateUser(transaction, {
+        const northGroundId = await getOrCreateGround(transaction, "North Court 1", northTurfId);
+        const southGroundId = await getOrCreateGround(transaction, "South Court 1", southTurfId);
+        await getOrCreateUser(transaction, {
             username: "seed_admin",
             passwordHash,
             role: "ADMIN",
             turfId: null,
         });
-        const northStaffId = getOrCreateUser(transaction, {
+        const northStaffId = await getOrCreateUser(transaction, {
             username: "seed_staff_north",
             passwordHash,
             role: "STAFF",
             turfId: northTurfId,
         });
-        const southStaffId = getOrCreateUser(transaction, {
+        const southStaffId = await getOrCreateUser(transaction, {
             username: "seed_staff_south",
             passwordHash,
             role: "STAFF",
             turfId: southTurfId,
         });
-        getOrCreateUser(transaction, {
+        await getOrCreateUser(transaction, {
             username: "seed_accountant",
             passwordHash,
             role: "ACCOUNTANT",
             turfId: null,
         });
 
-        const paidBookingId = getOrCreateBooking(transaction, {
+        const paidBookingId = await getOrCreateBooking(transaction, {
             turfId: northTurfId,
             groundId: northGroundId,
             userId: northStaffId,
@@ -325,18 +325,18 @@ async function main() {
             total: 2800,
             platform: "GROUNDS",
         });
-        ensureAdditionalItem(transaction, paidBookingId, {
+        await ensureAdditionalItem(transaction, paidBookingId, {
             name: "Seed Demo Balls",
             price: 200,
             quantity: 1,
         });
-        ensurePayment(transaction, paidBookingId, {
+        await ensurePayment(transaction, paidBookingId, {
             amount: 3000,
             paymentMode: "UPI",
             paymentDescription: "Seed demo paid booking",
         });
 
-        const partialBookingId = getOrCreateBooking(transaction, {
+        const partialBookingId = await getOrCreateBooking(transaction, {
             turfId: northTurfId,
             groundId: northGroundId,
             userId: northStaffId,
@@ -348,18 +348,18 @@ async function main() {
             total: 3700,
             platform: "PLAYO",
         });
-        ensureAdditionalItem(transaction, partialBookingId, {
+        await ensureAdditionalItem(transaction, partialBookingId, {
             name: "Seed Demo Water",
             price: 100,
             quantity: 2,
         });
-        ensurePayment(transaction, partialBookingId, {
+        await ensurePayment(transaction, partialBookingId, {
             amount: 1500,
             paymentMode: "CASH",
             paymentDescription: "Seed demo partial payment",
         });
 
-        const pendingBookingId = getOrCreateBooking(transaction, {
+        const pendingBookingId = await getOrCreateBooking(transaction, {
             turfId: southTurfId,
             groundId: southGroundId,
             userId: southStaffId,

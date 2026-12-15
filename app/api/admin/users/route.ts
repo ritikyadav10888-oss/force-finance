@@ -55,9 +55,9 @@ export async function POST(request: Request) {
 
     try {
         const hashedPassword = await hashPassword(validation.data.password);
-        const createdUser = db.transaction((transaction) => {
+        const createdUser = await db.transaction(async (transaction) => {
             if (validation.data.turfId !== null) {
-                const selectedTurf = transaction
+                const selectedTurf = await transaction
                     .select({ id: turf.id })
                     .from(turf)
                     .where(eq(turf.id, validation.data.turfId))
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
                 }
             }
 
-            const [user] = transaction
+            const [user] = await transaction
                 .insert(users)
                 .values({
                     username: validation.data.username,

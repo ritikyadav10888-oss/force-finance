@@ -61,8 +61,8 @@ export async function POST(
     }
 
     try {
-        const result = db.transaction((transaction) => {
-            const booking = transaction
+        const result = await db.transaction(async (transaction) => {
+            const booking = await transaction
                 .select({
                     id: bookings.id,
                     total: bookings.total,
@@ -91,7 +91,7 @@ export async function POST(
                 return "exceeds-balance" as const;
             }
 
-            transaction
+            await transaction
                 .insert(paymentRecords)
                 .values({
                     bookingId,
@@ -101,7 +101,7 @@ export async function POST(
                 })
                 .run();
 
-            transaction
+            await transaction
                 .update(bookings)
                 .set({
                     totalAmountPaid: updatedAmountPaid,
@@ -170,8 +170,8 @@ export async function DELETE(
     }
 
     try {
-        const result = db.transaction((transaction) => {
-            const booking = transaction
+        const result = await db.transaction(async (transaction) => {
+            const booking = await transaction
                 .select({
                     total: bookings.total,
                     totalAmountPaid: bookings.totalAmountPaid,
@@ -193,7 +193,7 @@ export async function DELETE(
                 return "paid" as const;
             }
 
-            const payment = transaction
+            const payment = await transaction
                 .select({ amount: paymentRecords.amount })
                 .from(paymentRecords)
                 .where(
@@ -213,7 +213,7 @@ export async function DELETE(
                 (booking.totalAmountPaid ?? 0) - payment.amount,
             );
 
-            transaction
+            await transaction
                 .delete(paymentRecords)
                 .where(
                     and(
@@ -223,7 +223,7 @@ export async function DELETE(
                 )
                 .run();
 
-            transaction
+            await transaction
                 .update(bookings)
                 .set({
                     totalAmountPaid: updatedAmountPaid,

@@ -1,4 +1,4 @@
-function getTodayDateString(): string {
+export function getTodayDateString(): string {
     const parts = new Intl.DateTimeFormat("en", {
         timeZone: "Asia/Kolkata",
         year: "numeric",
@@ -10,7 +10,7 @@ function getTodayDateString(): string {
     return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
 }
 
-function parseDate(value: string): string {
+export function parseDate(value: string): string {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         return "";
     }

@@ -20,7 +20,8 @@ export const createBookingValidator = z.object({
             );
         }, "Enter a valid booking date."),
     startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a valid start time."),
-    endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a valid end time."),
+    // "24:00" means midnight at the end of the booking date (the 11pm–12am slot).
+    endTime: z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, "Enter a valid end time."),
     name: z.string().trim().min(1, "Customer name is required.").max(100),
     contactNumber: z
         .string()

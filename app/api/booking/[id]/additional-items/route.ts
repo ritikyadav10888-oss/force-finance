@@ -80,8 +80,8 @@ export async function POST(
     }
 
     try {
-        const added = db.transaction((transaction) => {
-            const booking = transaction
+        const added = await db.transaction(async (transaction) => {
+            const booking = await transaction
                 .select({
                     id: bookings.id,
                     total: bookings.total,
@@ -116,13 +116,13 @@ export async function POST(
                 return "exceeds-balance" as const;
             }
 
-            transaction
+            await transaction
                 .insert(additionalStuffs)
                 .values({ bookingId, name, price, quantity })
                 .run();
 
             if (recordedPaymentAmount > 0) {
-                transaction
+                await transaction
                     .insert(paymentRecords)
                     .values({
                         bookingId,
@@ -133,7 +133,7 @@ export async function POST(
                     .run();
             }
 
-            transaction
+            await transaction
                 .update(bookings)
                 .set({
                     total: updatedTotal,
@@ -218,8 +218,8 @@ export async function DELETE(
     }
 
     try {
-        const removed = db.transaction((transaction) => {
-            const booking = transaction
+        const removed = await db.transaction(async (transaction) => {
+            const booking = await transaction
                 .select({
                     total: bookings.total,
                     totalAmountPaid: bookings.totalAmountPaid,
@@ -241,7 +241,7 @@ export async function DELETE(
                 return "paid" as const;
             }
 
-            const item = transaction
+            const item = await transaction
                 .select({
                     price: additionalStuffs.price,
                     quantity: additionalStuffs.quantity,
@@ -259,7 +259,7 @@ export async function DELETE(
                 return "not-found" as const;
             }
 
-            transaction
+            await transaction
                 .delete(additionalStuffs)
                 .where(
                     and(
@@ -270,7 +270,7 @@ export async function DELETE(
                 .run();
 
             const updatedTotal = booking.total - item.price * item.quantity;
-            transaction
+            await transaction
                 .update(bookings)
                 .set({
                     total: updatedTotal,
