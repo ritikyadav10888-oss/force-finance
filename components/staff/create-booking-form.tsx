@@ -109,7 +109,25 @@ const groundTypeLabels = {
 const fieldClassName =
     "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
-export function CreateBookingForm() {
+/** Pre-filled values when the form edits an existing booking. */
+export type EditableBooking = {
+    id: number;
+    turfId: number;
+    groundIds: number[];
+    date: string;
+    startTime: string;
+    endTime: string;
+    name: string;
+    contactNumber: string;
+    /** Ground charges only; additional items are added on top by the server. */
+    groundCharges: number;
+    additionalTotal: number;
+    platform: string;
+    note: string | null;
+};
+
+export function CreateBookingForm({ editBooking }: { editBooking?: EditableBooking } = {}) {
+    const isEditing = editBooking !== undefined;
     const router = useRouter();
     const [turfs, setTurfs] = useState<TurfOption[]>([]);
     const [grounds, setGrounds] = useState<GroundOption[]>([]);
@@ -125,18 +143,31 @@ export function CreateBookingForm() {
         formState: { isSubmitting },
     } = useForm<CreateBookingFormInput, unknown, CreateBookingFormValues>({
         resolver: zodResolver(createBookingValidator),
-        defaultValues: {
-            turfId: "",
-            turfPlatformIds: [],
-            date: "",
-            startTime: "",
-            endTime: "",
-            name: "",
-            contactNumber: "",
-            total: "",
-            platform: "",
-            note: "",
-        },
+        defaultValues: editBooking
+            ? {
+                  turfId: String(editBooking.turfId),
+                  turfPlatformIds: editBooking.groundIds.map(String),
+                  date: editBooking.date,
+                  startTime: editBooking.startTime,
+                  endTime: editBooking.endTime,
+                  name: editBooking.name,
+                  contactNumber: editBooking.contactNumber,
+                  total: String(editBooking.groundCharges),
+                  platform: editBooking.platform,
+                  note: editBooking.note ?? "",
+              }
+            : {
+                  turfId: "",
+                  turfPlatformIds: [],
+                  date: "",
+                  startTime: "",
+                  endTime: "",
+                  name: "",
+                  contactNumber: "",
+                  total: "",
+                  platform: "",
+                  note: "",
+              },
     });
 
     const selectedTurfId = useWatch({ control, name: "turfId" });
@@ -168,6 +199,7 @@ export function CreateBookingForm() {
     }
 
     const bookedCount = availableGrounds.filter((ground) => findClash(ground.id)).length;
+    const editBookingId = editBooking?.id;
 
     useEffect(() => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
@@ -176,7 +208,9 @@ export function CreateBookingForm() {
 
         const controller = new AbortController();
 
-        fetch(`/api/booking?date=${encodeURIComponent(selectedDate)}`, { signal: controller.signal })
+        // When editing, the booking's own slots are not "busy" for itself.
+        const excludeParam = editBookingId ? `&exclude=${editBookingId}` : "";
+        fetch(`/api/booking?date=${encodeURIComponent(selectedDate)}${excludeParam}`, { signal: controller.signal })
             .then((response) => response.json())
             .then((result: unknown) => {
                 if (isRecord(result) && Array.isArray(result.busy)) {
@@ -188,7 +222,7 @@ export function CreateBookingForm() {
             });
 
         return () => controller.abort();
-    }, [selectedDate]);
+    }, [selectedDate, editBookingId]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -266,8 +300,8 @@ export function CreateBookingForm() {
         setMessage("");
 
         try {
-            const response = await fetch("/api/booking", {
-                method: "POST",
+            const response = await fetch(editBooking ? `/api/booking/${editBooking.id}` : "/api/booking", {
+                method: editBooking ? "PUT" : "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(values),
             });
@@ -275,6 +309,13 @@ export function CreateBookingForm() {
 
             if (!response.ok) {
                 throw new Error(getApiError(result));
+            }
+
+            if (editBooking) {
+                setMessage("Booking updated. Opening the booking...");
+                router.push(`/staff/booking/${editBooking.id}`);
+                router.refresh();
+                return;
             }
 
             if (!isRecord(result) || !isRecord(result.booking) || typeof result.booking.id !== "number") {
@@ -285,7 +326,9 @@ export function CreateBookingForm() {
             setMessage("Booking created. Opening the schedule...");
             router.push(`/staff/schedule?date=${values.date}&created=${result.booking.id}`);
         } catch (error) {
-            setRequestError(error instanceof Error ? error.message : "Could not create booking.");
+            setRequestError(
+                error instanceof Error ? error.message : isEditing ? "Could not update booking." : "Could not create booking.",
+            );
         }
     }
 
@@ -578,8 +621,14 @@ export function CreateBookingForm() {
                 control={control}
                 render={({ field, fieldState: { error } }) => (
                     <label className="block text-sm font-medium text-slate-700">
-                        Total price (₹)
+                        {isEditing ? "Ground price (₹)" : "Total price (₹)"}
                         <input {...field} className={fieldClassName} min="0" max="1000000" step="1" type="number" />
+                        {editBooking && editBooking.additionalTotal > 0 && (
+                            <span className="mt-1 block text-xs font-normal text-slate-500">
+                                Additional items (₹{editBooking.additionalTotal.toLocaleString("en-IN")}) are added on
+                                top of this.
+                            </span>
+                        )}
                         {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
                     </label>
                 )}
@@ -609,10 +658,14 @@ export function CreateBookingForm() {
             >
                 <div>
                     <h2 className="font-semibold text-slate-900">Total price</h2>
-                    <p className="mt-1 text-sm text-slate-600">Enter the total booking price</p>
+                    <p className="mt-1 text-sm text-slate-600">
+                        {editBooking && editBooking.additionalTotal > 0
+                            ? "Ground price plus additional items"
+                            : "Enter the total booking price"}
+                    </p>
                 </div>
                 <p className="text-xl font-bold text-indigo-700">
-                    ₹{Number(totalPrice || 0).toLocaleString("en-IN")}
+                    ₹{(Number(totalPrice || 0) + (editBooking?.additionalTotal ?? 0)).toLocaleString("en-IN")}
                 </p>
             </section>
 
@@ -621,7 +674,13 @@ export function CreateBookingForm() {
                 disabled={isSubmitting || isLoadingOptions || turfs.length === 0}
                 type="submit"
             >
-                {isSubmitting ? "Creating..." : "Create booking"}
+                {isEditing
+                    ? isSubmitting
+                        ? "Saving..."
+                        : "Save changes"
+                    : isSubmitting
+                      ? "Creating..."
+                      : "Create booking"}
             </button>
         </form>
     );

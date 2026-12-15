@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, lt } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, ne } from "drizzle-orm";
 
 import { db } from "@/db";
 import { bookings } from "@/db/model/booking.model";
@@ -52,6 +52,10 @@ export async function GET(request: Request) {
         return Response.json({ error: "Enter a valid booking date." }, { status: 400 });
     }
 
+    // With ?exclude=ID (editing a booking), that booking's own slots are not reported as busy.
+    const excludeId = Number(new URL(request.url).searchParams.get("exclude") ?? "");
+    const excludeBooking = Number.isSafeInteger(excludeId) && excludeId > 0 ? excludeId : null;
+
     const busy = date === null
         ? []
         : await db
@@ -62,7 +66,13 @@ export async function GET(request: Request) {
             })
             .from(bookingTurfPlatforms)
             .innerJoin(bookings, eq(bookings.id, bookingTurfPlatforms.bookingId))
-            .where(and(eq(bookings.turfId, turfId), eq(bookings.date, date)))
+            .where(
+                and(
+                    eq(bookings.turfId, turfId),
+                    eq(bookings.date, date),
+                    excludeBooking === null ? undefined : ne(bookings.id, excludeBooking),
+                ),
+            )
             .all();
 
     const [turfs, grounds] = await Promise.all([
