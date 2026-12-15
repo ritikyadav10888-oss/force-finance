@@ -101,10 +101,6 @@ export async function POST(
                 return "not-found" as const;
             }
 
-            if (user.role !== "ADMIN" && (booking.totalAmountPaid ?? 0) >= booking.total) {
-                return "paid" as const;
-            }
-
             const updatedTotal = booking.total + amount;
 
             if (!Number.isSafeInteger(updatedTotal)) {
@@ -154,13 +150,6 @@ export async function POST(
 
         if (added === "not-found") {
             return Response.json({ error: "Booking not found." }, { status: 404 });
-        }
-
-        if (added === "paid") {
-            return Response.json(
-                { error: "Staff cannot change items after a booking is paid." },
-                { status: 409 },
-            );
         }
 
         if (added === "amount-too-large") {
@@ -239,10 +228,6 @@ export async function DELETE(
                 return "not-found" as const;
             }
 
-            if (user.role !== "ADMIN" && (booking.totalAmountPaid ?? 0) >= booking.total) {
-                return "paid" as const;
-            }
-
             const item = await transaction
                 .select({
                     price: additionalStuffs.price,
@@ -292,13 +277,6 @@ export async function DELETE(
 
         if (removed === "not-found") {
             return Response.json({ error: "Additional item not found." }, { status: 404 });
-        }
-
-        if (removed === "paid") {
-            return Response.json(
-                { error: "Items cannot be changed after a booking is paid." },
-                { status: 409 },
-            );
         }
 
         await bumpBookingsVersion();

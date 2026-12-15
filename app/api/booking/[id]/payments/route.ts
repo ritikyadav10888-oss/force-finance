@@ -82,10 +82,6 @@ export async function POST(
                 return "not-found" as const;
             }
 
-            if (user.role !== "ADMIN" && (booking.totalAmountPaid ?? 0) >= booking.total) {
-                return "paid" as const;
-            }
-
             const updatedAmountPaid = (booking.totalAmountPaid ?? 0) + validation.data.amount;
 
             if (updatedAmountPaid > booking.total) {
@@ -121,13 +117,6 @@ export async function POST(
 
         if (result === "not-found") {
             return Response.json({ error: "Booking not found." }, { status: 404 });
-        }
-
-        if (result === "paid") {
-            return Response.json(
-                { error: "Staff cannot change payments after a booking is paid." },
-                { status: 409 },
-            );
         }
 
         if (result === "exceeds-balance") {
@@ -191,10 +180,6 @@ export async function DELETE(
                 return "not-found" as const;
             }
 
-            if (user.role !== "ADMIN" && (booking.totalAmountPaid ?? 0) >= booking.total) {
-                return "paid" as const;
-            }
-
             const payment = await transaction
                 .select({ amount: paymentRecords.amount })
                 .from(paymentRecords)
@@ -244,13 +229,6 @@ export async function DELETE(
 
         if (result === "not-found") {
             return Response.json({ error: "Payment record not found." }, { status: 404 });
-        }
-
-        if (result === "paid") {
-            return Response.json(
-                { error: "Staff cannot change payments after a booking is paid." },
-                { status: 409 },
-            );
         }
 
         await bumpBookingsVersion();

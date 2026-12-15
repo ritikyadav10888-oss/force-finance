@@ -194,7 +194,6 @@ async function BookingDetails({
                         </Link>
                         <DeleteBookingButton
                             bookingId={booking.id}
-                            disabled={isPaid && role !== "ADMIN"}
                             returnTo={role === "ADMIN" ? "/admin/bookings" : "/staff"}
                         />
                     </div>
@@ -266,7 +265,7 @@ async function BookingDetails({
                     <AdditionalItemForm
                         bookingId={booking.id}
                         isPaid={isPaid}
-                        canManagePaidBookings={role === "ADMIN"}
+                        canManagePaidBookings
                     />
                     {additionalItems.length === 0 ? (
                         <p className="px-6 py-6 text-sm text-slate-500">No additional items purchased.</p>
@@ -291,7 +290,7 @@ async function BookingDetails({
                                             bookingId={booking.id}
                                             itemId={item.id}
                                             isPaid={isPaid}
-                                            canManagePaidBookings={role === "ADMIN"}
+                                            canManagePaidBookings
                                         />
                                     </div>
                                 </div>
@@ -305,7 +304,7 @@ async function BookingDetails({
                     amountPaid={totalAmountPaid}
                     remainingAmount={totalAmountToPay}
                     isPaid={isPaid}
-                    canManagePaidBookings={role === "ADMIN"}
+                    canManagePaidBookings
                     payments={paymentHistory}
                 />
 

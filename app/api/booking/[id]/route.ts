@@ -273,10 +273,6 @@ export async function DELETE(
                 return "not-found" as const;
             }
 
-            if (user.role !== "ADMIN" && (booking.totalAmountPaid ?? 0) >= booking.total) {
-                return "paid" as const;
-            }
-
             await transaction
                 .delete(bookings)
                 .where(
@@ -292,13 +288,6 @@ export async function DELETE(
 
         if (deleted === "not-found") {
             return Response.json({ error: "Booking not found." }, { status: 404 });
-        }
-
-        if (deleted === "paid") {
-            return Response.json(
-                { error: "Paid bookings cannot be deleted." },
-                { status: 409 },
-            );
         }
 
         await bumpBookingsVersion();
