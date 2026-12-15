@@ -431,7 +431,7 @@ export function CreateBookingForm() {
                     control={control}
                     render={({ field, fieldState: { error } }) => (
                         <label className="block text-sm font-medium text-slate-700">
-                            Contact number
+                            Contact number <span className="font-normal text-slate-500">(optional)</span>
                             <input {...field} autoComplete="tel" className={fieldClassName} maxLength={20} type="tel" placeholder="Enter Contact Number" />
                             {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
                         </label>

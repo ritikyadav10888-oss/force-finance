@@ -197,12 +197,16 @@ async function BookingDetails({
                         <Detail
                             label="Contact number"
                             value={
-                                <a
-                                    className="text-indigo-700 hover:underline"
-                                    href={`tel:${booking.contactNumber}`}
-                                >
-                                    {booking.contactNumber}
-                                </a>
+                                booking.contactNumber ? (
+                                    <a
+                                        className="text-indigo-700 hover:underline"
+                                        href={`tel:${booking.contactNumber}`}
+                                    >
+                                        {booking.contactNumber}
+                                    </a>
+                                ) : (
+                                    <span className="font-normal text-slate-500">Not provided</span>
+                                )
                             }
                         />
                     </dl>

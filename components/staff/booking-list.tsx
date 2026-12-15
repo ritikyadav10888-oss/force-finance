@@ -648,15 +648,19 @@ function BookingCard({
                             Name
                         </p>
                         <p className="mt-0.5 wrap-break-word font-semibold text-slate-900">{booking.name}</p>
-                        <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
-                            Contact
-                        </p>
-                        <a
-                            className="mt-0.5 inline-block break-all text-sm text-slate-600 hover:text-indigo-700 hover:underline"
-                            href={`tel:${booking.contactNumber}`}
-                        >
-                            {booking.contactNumber}
-                        </a>
+                        {booking.contactNumber && (
+                            <>
+                                <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                                    Contact
+                                </p>
+                                <a
+                                    className="mt-0.5 inline-block break-all text-sm text-slate-600 hover:text-indigo-700 hover:underline"
+                                    href={`tel:${booking.contactNumber}`}
+                                >
+                                    {booking.contactNumber}
+                                </a>
+                            </>
+                        )}
                         {booking.note && (
                             <>
                                 <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">

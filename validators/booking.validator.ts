@@ -38,12 +38,17 @@ export const createBookingValidator = z.object({
     // "24:00" means midnight at the end of the booking date (the 11pm–12am slot).
     endTime: z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, "Enter a valid end time."),
     name: z.string().trim().min(1, "Customer name is required.").max(100),
+    // Optional: leave blank when the customer did not share a number.
     contactNumber: z
         .string()
         .trim()
-        .min(7, "Enter a valid contact number.")
         .max(20, "Contact number is too long.")
-        .regex(/^[+\d][\d\s()-]*$/, "Enter a valid contact number."),
+        .refine(
+            (value) => value === "" || (value.length >= 7 && /^[+\d][\d\s()-]*$/.test(value)),
+            "Enter a valid contact number or leave it blank.",
+        )
+        .optional()
+        .default(""),
     total: z.coerce
         .number<string>()
         .int("Total price must be a whole amount.")
