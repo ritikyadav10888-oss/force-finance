@@ -11,6 +11,8 @@ const DAY_END_HOUR = 26; // open until 2am (stored as 26:00 on the booking date)
 const SLOT_MINUTES = 30;
 const DAY_START_SLOT = (DAY_START_HOUR * 60) / SLOT_MINUTES;
 const DAY_END_SLOT = (DAY_END_HOUR * 60) / SLOT_MINUTES;
+/** Height of one half-hour row (h-11). */
+const ROW_HEIGHT_PX = 44;
 
 type TurfOption = { id: number; name: string | null };
 
@@ -354,7 +356,7 @@ export function GroundSchedule({
                                             return (
                                                 <tr className={`group ${rowBg}`} key={slot}>
                                                     <th
-                                                        className={`sticky left-0 z-10 whitespace-nowrap border-r-2 border-r-slate-300 px-3 py-1.5 text-left ${rowBorder} ${
+                                                        className={`sticky left-0 z-10 h-11 whitespace-nowrap border-r-2 border-r-slate-300 px-3 py-1 text-left ${rowBorder} ${
                                                             isNow
                                                                 ? "bg-rose-100 text-rose-900"
                                                                 : isNight
@@ -385,7 +387,7 @@ export function GroundSchedule({
                                                         if (!cluster) {
                                                             return (
                                                                 <td
-                                                                    className={`h-9 border-r border-r-slate-200 last:border-r-0 group-hover:bg-sky-50 ${rowBorder}`}
+                                                                    className={`h-11 border-r border-r-slate-200 last:border-r-0 group-hover:bg-sky-50 ${rowBorder}`}
                                                                     key={ground.id}
                                                                 />
                                                             );
@@ -408,64 +410,107 @@ export function GroundSchedule({
                                                             colSpan += 1;
                                                         }
 
+                                                        // Each booking is drawn at its exact time and as tall as it lasts;
+                                                        // bookings that overlap on this ground sit side by side.
+                                                        const span = cluster.endSlot - cluster.startSlot;
+                                                        const laneEnds: number[] = [];
+                                                        const placed = cluster.bookings.map((booking) => {
+                                                            const start = Math.max(cluster.startSlot, toMinutes(booking.startTime) / SLOT_MINUTES);
+                                                            const end = Math.min(
+                                                                cluster.endSlot,
+                                                                Math.max(start + 0.5, toMinutes(booking.endTime) / SLOT_MINUTES),
+                                                            );
+                                                            let lane = laneEnds.findIndex((laneEnd) => laneEnd <= start);
+                                                            if (lane === -1) {
+                                                                lane = laneEnds.length;
+                                                                laneEnds.push(end);
+                                                            } else {
+                                                                laneEnds[lane] = end;
+                                                            }
+                                                            return { booking, start, end, lane };
+                                                        });
+                                                        const lanes = Math.max(1, laneEnds.length);
+
                                                         return (
                                                             <td
-                                                                className={`border-r border-r-slate-200 p-1 align-top last:border-r-0 ${rowBorder}`}
+                                                                className={`h-px border-r border-r-slate-200 p-0 align-top last:border-r-0 ${rowBorder}`}
                                                                 colSpan={colSpan}
                                                                 key={ground.id}
-                                                                rowSpan={cluster.endSlot - cluster.startSlot}
+                                                                rowSpan={span}
                                                             >
-                                                                <div className="flex h-full flex-col gap-1">
-                                                                    {cluster.bookings.map((booking) => {
+                                                                <div className="relative h-full" style={{ minHeight: `${span * ROW_HEIGHT_PX}px` }}>
+                                                                    {placed.map(({ booking, start, end, lane }) => {
                                                                         const isPaid = booking.amountPaid >= booking.total;
                                                                         const isNew = booking.id === highlightBookingId;
+                                                                        const length = end - start; // in half-hours
+                                                                        const timeLabel = `${formatTime(booking.startTime)}–${formatTime(booking.endTime)}`;
+                                                                        const amountLabel = isPaid
+                                                                            ? `Paid ${currency.format(booking.total)}`
+                                                                            : `${currency.format(booking.total - booking.amountPaid)} due`;
+                                                                        const groundsLabel =
+                                                                            booking.groundIds.length > 1
+                                                                                ? `One booking · ${booking.groundIds.length} grounds: ${booking.groundIds
+                                                                                      .map((id) => groundNames.get(id) ?? `Ground ${id}`)
+                                                                                      .join(" + ")}`
+                                                                                : "";
                                                                         return (
                                                                             <Link
-                                                                                className={`block h-full rounded-md border border-l-4 px-2.5 py-1.5 shadow-sm transition hover:shadow-md ${isNew ? "ring-2 ring-indigo-500 ring-offset-1 " : ""}${
+                                                                                className={`absolute flex flex-col overflow-hidden rounded-md border border-l-4 px-2 py-1 shadow-sm transition hover:z-10 hover:shadow-md ${isNew ? "ring-2 ring-indigo-500 " : ""}${
                                                                                     isPaid
                                                                                         ? "border-emerald-300 border-l-emerald-600 bg-emerald-100 hover:bg-emerald-200"
                                                                                         : "border-amber-300 border-l-amber-500 bg-amber-100 hover:bg-amber-200"
                                                                                 }`}
                                                                                 href={`${bookingDetailBasePath}/${booking.id}`}
                                                                                 key={booking.id}
+                                                                                style={{
+                                                                                    top: `calc(${((start - cluster.startSlot) / span) * 100}% + 2px)`,
+                                                                                    height: `calc(${(length / span) * 100}% - 4px)`,
+                                                                                    left: `calc(${(lane / lanes) * 100}% + 3px)`,
+                                                                                    width: `calc(${100 / lanes}% - 6px)`,
+                                                                                }}
+                                                                                title={[booking.name, timeLabel, amountLabel, groundsLabel, booking.note ? `Note: ${booking.note}` : ""]
+                                                                                    .filter(Boolean)
+                                                                                    .join("\n")}
                                                                             >
-                                                                                <span className="block truncate text-sm font-bold text-slate-950">
-                                                                                    {isNew && (
-                                                                                        <span className="mr-1 rounded bg-indigo-600 px-1 py-px text-[10px] font-bold uppercase text-white">
-                                                                                            New
+                                                                                {length < 2 ? (
+                                                                                    // Under an hour: one line, the colour shows paid / due.
+                                                                                    <span className="truncate text-xs text-slate-800">
+                                                                                        {isNew && (
+                                                                                            <span className="mr-1 rounded bg-indigo-600 px-1 text-[10px] font-bold uppercase text-white">
+                                                                                                New
+                                                                                            </span>
+                                                                                        )}
+                                                                                        <strong className="text-slate-950">{booking.name}</strong> · {timeLabel}
+                                                                                    </span>
+                                                                                ) : (
+                                                                                    <>
+                                                                                        <span className="truncate text-sm font-bold text-slate-950">
+                                                                                            {isNew && (
+                                                                                                <span className="mr-1 rounded bg-indigo-600 px-1 py-px text-[10px] font-bold uppercase text-white">
+                                                                                                    New
+                                                                                                </span>
+                                                                                            )}
+                                                                                            {booking.name}
                                                                                         </span>
-                                                                                    )}
-                                                                                    {booking.name}
-                                                                                </span>
-                                                                                <span className="block text-xs font-medium text-slate-700">
-                                                                                    {formatTime(booking.startTime)}–{formatTime(booking.endTime)}
-                                                                                </span>
-                                                                                {booking.groundIds.length > 1 && (
-                                                                                    <span className="mt-0.5 block whitespace-normal text-xs font-semibold text-indigo-800">
-                                                                                        One booking · {booking.groundIds.length} grounds:{" "}
-                                                                                        {booking.groundIds
-                                                                                            .map((id) => groundNames.get(id) ?? `Ground ${id}`)
-                                                                                            .join(" + ")}
-                                                                                    </span>
-                                                                                )}
-                                                                                <span
-                                                                                    className={`mt-0.5 inline-block rounded px-1.5 py-px text-xs font-bold ${
-                                                                                        isPaid
-                                                                                            ? "bg-emerald-600 text-white"
-                                                                                            : "bg-amber-500 text-white"
-                                                                                    }`}
-                                                                                >
-                                                                                    {isPaid
-                                                                                        ? `Paid ${currency.format(booking.total)}`
-                                                                                        : `${currency.format(booking.total - booking.amountPaid)} due`}
-                                                                                </span>
-                                                                                {booking.note && (
-                                                                                    <span
-                                                                                        className="mt-1 line-clamp-2 block whitespace-normal break-words text-xs italic text-slate-700"
-                                                                                        title={booking.note}
-                                                                                    >
-                                                                                        Note: {booking.note}
-                                                                                    </span>
+                                                                                        <span className="truncate text-xs font-medium text-slate-700">{timeLabel}</span>
+                                                                                        <span
+                                                                                            className={`mt-0.5 w-fit max-w-full truncate rounded px-1.5 py-px text-xs font-bold text-white ${
+                                                                                                isPaid ? "bg-emerald-600" : "bg-amber-500"
+                                                                                            }`}
+                                                                                        >
+                                                                                            {amountLabel}
+                                                                                        </span>
+                                                                                        {length >= 3 && groundsLabel && (
+                                                                                            <span className="mt-0.5 line-clamp-2 text-xs font-semibold text-indigo-800">
+                                                                                                {groundsLabel}
+                                                                                            </span>
+                                                                                        )}
+                                                                                        {length >= 3 && booking.note && (
+                                                                                            <span className="mt-0.5 line-clamp-2 break-words text-xs italic text-slate-700">
+                                                                                                Note: {booking.note}
+                                                                                            </span>
+                                                                                        )}
+                                                                                    </>
                                                                                 )}
                                                                             </Link>
                                                                         );
