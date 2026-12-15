@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, lt, ne } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, ne } from "drizzle-orm";
 
 import { db } from "@/db";
 import { bookings } from "@/db/model/booking.model";
@@ -7,7 +7,7 @@ import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { createBookingValidator } from "@/validators/booking.validator";
-import { formatBookingTime } from "@/lib/bookings/time-format";
+import { formatBookingDate, formatBookingTime } from "@/lib/bookings/time-format";
 import { bumpBookingsVersion } from "@/lib/changes/bookings-version";
 
 async function authorizeStaff() {
@@ -161,13 +161,18 @@ export async function POST(request: Request) {
         return Response.json({ error: "One or more selected grounds do not belong to that turf." }, { status: 400 });
     }
 
+    // The main date first, then any extra dates (one booking per date), without repeats.
+    const dates = [...new Set([validation.data.date, ...(validation.data.extraDates ?? [])])];
+
     try {
-        const booking = await db.transaction(async (transaction) => {
+        const createdBookings = await db.transaction(async (transaction) => {
             // Two time ranges overlap when each one starts before the other ends.
             // Checked inside the transaction so two staff cannot book the same slot at once.
+            // With several dates, every date is checked before anything is booked.
             const clash = await transaction
                 .select({
                     groundName: turfPlatform.name,
+                    date: bookings.date,
                     startTime: bookings.startTime,
                     endTime: bookings.endTime,
                 })
@@ -176,57 +181,66 @@ export async function POST(request: Request) {
                 .innerJoin(turfPlatform, eq(turfPlatform.id, bookingTurfPlatforms.turfPlatformId))
                 .where(
                     and(
-                        eq(bookings.date, validation.data.date),
+                        inArray(bookings.date, dates),
                         inArray(bookingTurfPlatforms.turfPlatformId, validation.data.turfPlatformIds),
                         lt(bookings.startTime, validation.data.endTime),
                         gt(bookings.endTime, validation.data.startTime),
                     ),
                 )
+                .orderBy(asc(bookings.date))
                 .get();
 
             if (clash) {
+                const onDate = dates.length > 1 ? `on ${formatBookingDate(clash.date)}` : "on that date";
                 throw new GroundAlreadyBookedError(
-                    `${clash.groundName} is already booked from ${formatBookingTime(clash.startTime)} to ${formatBookingTime(clash.endTime)} on that date.`,
+                    `${clash.groundName} is already booked from ${formatBookingTime(clash.startTime)} to ${formatBookingTime(clash.endTime)} ${onDate}. Nothing was booked.`,
                 );
             }
 
-            const [createdBooking] = await transaction
-                .insert(bookings)
-                .values({
-                    turfId,
-                    date: validation.data.date,
-                    startTime: validation.data.startTime,
-                    endTime: validation.data.endTime,
-                    userId: user.id,
-                    name: validation.data.name,
-                    contactNumber: validation.data.contactNumber,
-                    total: validation.data.total,
-                    paymentStatus: "PENDING",
-                    platform: validation.data.platform,
-                    note: validation.data.note || null,
-                })
-                .returning({ id: bookings.id })
-                .all();
+            const created: { id: number; date: string }[] = [];
 
-            if (!createdBooking) {
-                throw new Error("Booking insert returned no row.");
+            for (const date of dates) {
+                const [createdBooking] = await transaction
+                    .insert(bookings)
+                    .values({
+                        turfId,
+                        date,
+                        startTime: validation.data.startTime,
+                        endTime: validation.data.endTime,
+                        userId: user.id,
+                        name: validation.data.name,
+                        contactNumber: validation.data.contactNumber,
+                        total: validation.data.total,
+                        paymentStatus: "PENDING",
+                        platform: validation.data.platform,
+                        note: validation.data.note || null,
+                    })
+                    .returning({ id: bookings.id })
+                    .all();
+
+                if (!createdBooking) {
+                    throw new Error("Booking insert returned no row.");
+                }
+
+                await transaction
+                    .insert(bookingTurfPlatforms)
+                    .values(
+                        validation.data.turfPlatformIds.map((turfPlatformId) => ({
+                            bookingId: createdBooking.id,
+                            turfPlatformId,
+                        })),
+                    )
+                    .run();
+
+                created.push({ id: createdBooking.id, date });
             }
 
-            await transaction
-                .insert(bookingTurfPlatforms)
-                .values(
-                    validation.data.turfPlatformIds.map((turfPlatformId) => ({
-                        bookingId: createdBooking.id,
-                        turfPlatformId,
-                    })),
-                )
-                .run();
-
-            return createdBooking;
+            return created;
         });
 
         await bumpBookingsVersion();
-        return Response.json({ booking }, { status: 201 });
+        // "booking" is the main date's booking; "bookings" lists every date created.
+        return Response.json({ booking: { id: createdBookings[0].id }, bookings: createdBookings }, { status: 201 });
     } catch (error) {
         if (error instanceof GroundAlreadyBookedError) {
             return Response.json({ error: error.message }, { status: 409 });

@@ -21,3 +21,16 @@ export function formatBookingTime(time: string): string {
     if (total === 24 * 60) return `${label} (midnight)`;
     return total > 24 * 60 ? `${label} (next day)` : label;
 }
+
+/** "2026-12-22" -> "Tue, 22 Dec 2026". */
+export function formatBookingDate(date: string): string {
+    const [year, month, day] = date.split("-").map(Number);
+    if (!year || !month || !day) return date;
+    return new Intl.DateTimeFormat("en-IN", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+    }).format(new Date(Date.UTC(year, month - 1, day)));
+}

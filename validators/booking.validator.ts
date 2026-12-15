@@ -17,23 +17,34 @@ export const updateBookingNoteValidator = z.object({
         .max(BOOKING_NOTE_MAX_LENGTH, `Note can be at most ${BOOKING_NOTE_MAX_LENGTH} characters.`),
 });
 
+/** Most extra dates one request may book on top of the main date. */
+export const MAX_EXTRA_BOOKING_DATES = 60;
+
+const bookingDate = z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid booking date.")
+    .refine((value) => {
+        const [year, month, day] = value.split("-").map(Number);
+        const date = new Date(Date.UTC(year, month - 1, day));
+        return (
+            date.getUTCFullYear() === year &&
+            date.getUTCMonth() === month - 1 &&
+            date.getUTCDate() === day
+        );
+    }, "Enter a valid booking date.");
+
 export const createBookingValidator = z.object({
     turfId: z.coerce.number<string>().int().positive("Select a turf."),
     turfPlatformIds: z
         .array(z.coerce.number<string>().int().positive("Select a valid ground."))
         .min(1, "Select at least one ground."),
-    date: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid booking date.")
-        .refine((value) => {
-            const [year, month, day] = value.split("-").map(Number);
-            const date = new Date(Date.UTC(year, month - 1, day));
-            return (
-                date.getUTCFullYear() === year &&
-                date.getUTCMonth() === month - 1 &&
-                date.getUTCDate() === day
-            );
-        }, "Enter a valid booking date."),
+    date: bookingDate,
+    // Creating only: book the same customer, time and grounds on these dates too
+    // (one booking per date). Ignored when editing a booking.
+    extraDates: z
+        .array(bookingDate)
+        .max(MAX_EXTRA_BOOKING_DATES, `At most ${MAX_EXTRA_BOOKING_DATES} extra dates at once.`)
+        .optional(),
     // Half-hour clock slots (HH:00 or HH:30). Venues stay open until 2am: a night's
     // late slots stay on the booking date as 24:00-26:00 (12am-2am the next morning).
     startTime: z

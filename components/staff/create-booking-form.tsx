@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
+import { MoreDatesPicker } from "@/components/staff/more-dates-picker";
 import { formatBookingTime } from "@/lib/bookings/time-format";
 import {
     BOOKING_NOTE_MAX_LENGTH,
@@ -146,6 +147,8 @@ export function CreateBookingForm({
     const [isLoadingOptions, setIsLoadingOptions] = useState(true);
     const [message, setMessage] = useState("");
     const [requestError, setRequestError] = useState("");
+    // Creating only: extra dates for the same booking (one booking per date).
+    const [extraDates, setExtraDates] = useState<string[]>([]);
 
     const {
         control,
@@ -212,6 +215,8 @@ export function CreateBookingForm({
 
     const bookedCount = availableGrounds.filter((ground) => findClash(ground.id)).length;
     const editBookingId = editBooking?.id;
+    const otherDates = isEditing ? [] : extraDates.filter((date) => date !== selectedDate);
+    const bookingDateCount = 1 + otherDates.length;
 
     useEffect(() => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
@@ -318,7 +323,11 @@ export function CreateBookingForm({
             const response = await fetch(editBooking ? `/api/booking/${editBooking.id}` : "/api/booking", {
                 method: editBooking ? "PUT" : "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(values),
+                body: JSON.stringify(
+                    editBooking
+                        ? values
+                        : { ...values, extraDates: extraDates.filter((date) => date !== values.date) },
+                ),
             });
             const result: unknown = await response.json();
 
@@ -338,7 +347,12 @@ export function CreateBookingForm({
             }
 
             // Show the new booking on that day's schedule, where its grounds are now occupied.
-            setMessage("Booking created. Opening the schedule...");
+            const createdCount = Array.isArray(result.bookings) ? result.bookings.length : 1;
+            setMessage(
+                createdCount > 1
+                    ? `${createdCount} bookings created (one per date). Opening the first day's schedule...`
+                    : "Booking created. Opening the schedule...",
+            );
             router.push(`/staff/schedule?date=${values.date}&created=${result.booking.id}`);
         } catch (error) {
             setRequestError(
@@ -561,6 +575,14 @@ export function CreateBookingForm({
                 />
             </div>
 
+            {!isEditing && (
+                <MoreDatesPicker
+                    dates={otherDates}
+                    mainDate={selectedDate}
+                    onChange={setExtraDates}
+                />
+            )}
+
             <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
                 <Controller
                     name="startTime"
@@ -672,15 +694,23 @@ export function CreateBookingForm({
                 className="flex items-center justify-between rounded-xl bg-indigo-50 px-4 py-4"
             >
                 <div>
-                    <h2 className="font-semibold text-slate-900">Total price</h2>
+                    <h2 className="font-semibold text-slate-900">
+                        {bookingDateCount > 1 ? `Total for ${bookingDateCount} dates` : "Total price"}
+                    </h2>
                     <p className="mt-1 text-sm text-slate-600">
                         {editBooking && editBooking.additionalTotal > 0
                             ? "Ground price plus additional items"
-                            : "Enter the total booking price"}
+                            : bookingDateCount > 1
+                              ? `₹${Number(totalPrice || 0).toLocaleString("en-IN")} per date × ${bookingDateCount} dates`
+                              : "Enter the total booking price"}
                     </p>
                 </div>
                 <p className="text-xl font-bold text-indigo-700">
-                    ₹{(Number(totalPrice || 0) + (editBooking?.additionalTotal ?? 0)).toLocaleString("en-IN")}
+                    ₹
+                    {(
+                        Number(totalPrice || 0) * bookingDateCount +
+                        (editBooking?.additionalTotal ?? 0)
+                    ).toLocaleString("en-IN")}
                 </p>
             </section>
 
@@ -695,7 +725,9 @@ export function CreateBookingForm({
                         : "Save changes"
                     : isSubmitting
                       ? "Creating..."
-                      : "Create booking"}
+                      : bookingDateCount > 1
+                        ? `Create ${bookingDateCount} bookings`
+                        : "Create booking"}
             </button>
         </form>
     );
