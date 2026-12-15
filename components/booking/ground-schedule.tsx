@@ -150,6 +150,21 @@ export function GroundSchedule({
     const dayHref = (target: string) => `${basePath}?date=${target}${turfParam}`;
     const highlightedBooking = bookings.find((booking) => booking.id === highlightBookingId);
 
+    // On today's schedule, mark the half-hour row that is happening right now (India time).
+    let nowSlot: number | null = null;
+    if (date === today) {
+        const parts = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Asia/Kolkata",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+        }).formatToParts(new Date());
+        const hour = Number(parts.find((part) => part.type === "hour")?.value);
+        const minute = Number(parts.find((part) => part.type === "minute")?.value);
+        const slot = Math.floor((hour * 60 + minute) / SLOT_MINUTES);
+        nowSlot = slot >= firstSlot && slot < DAY_END_SLOT ? slot : null;
+    }
+
     return (
         <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
             <AutoRefresh />
@@ -234,21 +249,33 @@ export function GroundSchedule({
                     </div>
                 </header>
 
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-600">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm">
                     <span>
-                        <strong className="text-slate-900">{bookings.length}</strong>{" "}
+                        <strong className="text-base text-slate-900">{bookings.length}</strong>{" "}
                         {bookings.length === 1 ? "booking" : "bookings"}
                     </span>
                     <span>
-                        <strong className="text-slate-900">{formatHalfHours(bookedSlots)}</strong> of{" "}
+                        <strong className="text-base text-slate-900">{formatHalfHours(bookedSlots)}</strong> of{" "}
                         {formatHalfHours(groundCount * slots.length)} ground-hours booked
                     </span>
                     <span className="flex items-center gap-1.5">
-                        <span className="h-3 w-3 rounded-sm border border-emerald-300 bg-emerald-100" /> Paid
+                        <span className="h-4 w-5 rounded-sm border-l-4 border-emerald-600 bg-emerald-100" /> Paid
                     </span>
                     <span className="flex items-center gap-1.5">
-                        <span className="h-3 w-3 rounded-sm border border-amber-300 bg-amber-100" /> Payment pending
+                        <span className="h-4 w-5 rounded-sm border-l-4 border-amber-500 bg-amber-100" /> Payment
+                        pending
                     </span>
+                    <span className="flex items-center gap-1.5">
+                        <span className="h-4 w-5 rounded-sm border border-slate-300 bg-white" /> Free
+                    </span>
+                    {nowSlot !== null && (
+                        <span className="flex items-center gap-1.5">
+                            <span className="rounded bg-rose-600 px-1.5 py-px text-[10px] font-bold uppercase text-white">
+                                Now
+                            </span>
+                            Current time
+                        </span>
+                    )}
                 </div>
 
                 {groups.length === 0 ? (
@@ -259,124 +286,168 @@ export function GroundSchedule({
                     groups.map((group) => (
                         <section
                             aria-label={group.label}
-                            className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                            className="overflow-hidden rounded-2xl border-2 border-slate-300 bg-white shadow-md"
                             key={group.label}
                         >
-                            <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold uppercase tracking-wide text-slate-800">
-                                {group.label}
+                            <h2 className="flex items-center justify-between bg-slate-800 px-4 py-3 text-sm font-bold uppercase tracking-wide text-white">
+                                <span>{group.label}</span>
+                                <span className="text-xs font-medium normal-case tracking-normal text-slate-300">
+                                    {group.grounds.length} {group.grounds.length === 1 ? "ground" : "grounds"}
+                                </span>
                             </h2>
-                            <div className="overflow-x-auto">
-                                <table className="w-full min-w-max border-collapse text-sm">
+                            {/* Own scroll area so the ground names stay visible while scrolling down the day. */}
+                            <div className="max-h-[80vh] overflow-auto">
+                                <table className="w-full min-w-max border-separate border-spacing-0 text-sm">
                                     <thead>
                                         <tr>
                                             <th
-                                                className="sticky left-0 z-10 w-28 border-b border-r border-slate-200 bg-white px-3 py-2 text-left font-semibold text-slate-600"
+                                                className="sticky left-0 top-0 z-30 w-32 border-b-2 border-r-2 border-slate-300 bg-slate-200 px-3 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-slate-700"
                                                 scope="col"
                                             >
                                                 Time
                                             </th>
-                                            {group.grounds.map((ground) => (
-                                                <th
-                                                    className="min-w-36 border-b border-r border-slate-200 px-3 py-2 text-left font-semibold text-slate-900 last:border-r-0"
-                                                    key={ground.id}
-                                                    scope="col"
-                                                >
-                                                    {ground.name}
-                                                </th>
-                                            ))}
+                                            {group.grounds.map((ground) => {
+                                                const bookedGroundSlots = (clustersByGround.get(ground.id) ?? []).reduce(
+                                                    (sum, cluster) => sum + cluster.endSlot - cluster.startSlot,
+                                                    0,
+                                                );
+                                                return (
+                                                    <th
+                                                        className="sticky top-0 z-20 min-w-40 border-b-2 border-r border-slate-300 bg-indigo-50 px-3 py-2.5 text-left last:border-r-0"
+                                                        key={ground.id}
+                                                        scope="col"
+                                                    >
+                                                        <span className="block text-sm font-bold text-indigo-950">{ground.name}</span>
+                                                        <span className="block text-[11px] font-medium text-indigo-700">
+                                                            {bookedGroundSlots === 0
+                                                                ? "Free all day"
+                                                                : `${formatHalfHours(bookedGroundSlots)} hrs booked`}
+                                                        </span>
+                                                    </th>
+                                                );
+                                            })}
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {slots.map((slot) => (
-                                            <tr key={slot}>
-                                                <th
-                                                    className={`sticky left-0 z-10 whitespace-nowrap border-r border-t border-slate-200 bg-white px-3 py-1.5 text-left text-xs ${
-                                                        slot % 2 === 0
-                                                            ? "font-medium text-slate-600"
-                                                            : "border-t-slate-100 font-normal text-slate-400"
-                                                    }`}
-                                                    scope="row"
-                                                >
-                                                    {formatSlot(slot)}–{formatSlot(slot + 1)}
-                                                </th>
-                                                {group.grounds.map((ground) => {
-                                                    const clusters = clustersByGround.get(ground.id) ?? [];
-                                                    const cluster = clusters.find(
-                                                        (candidate) => slot >= candidate.startSlot && slot < candidate.endSlot,
-                                                    );
+                                        {slots.map((slot) => {
+                                            const isHourStart = slot % 2 === 0;
+                                            const isShadedHour = Math.floor(slot / 2) % 2 === 1;
+                                            const isNight = slot >= 48;
+                                            const isNow = slot === nowSlot;
+                                            const rowBg = isNow ? "bg-rose-50" : isShadedHour ? "bg-slate-50" : "bg-white";
+                                            const rowBorder = isNow
+                                                ? "border-t-2 border-t-rose-500"
+                                                : isHourStart
+                                                  ? "border-t-2 border-t-slate-300"
+                                                  : "border-t border-dashed border-t-slate-200";
 
-                                                    if (!cluster) {
+                                            return (
+                                                <tr className={`group ${rowBg}`} key={slot}>
+                                                    <th
+                                                        className={`sticky left-0 z-10 whitespace-nowrap border-r-2 border-r-slate-300 px-3 py-1.5 text-left ${rowBorder} ${
+                                                            isNow
+                                                                ? "bg-rose-100 text-rose-900"
+                                                                : isNight
+                                                                  ? "bg-indigo-50 text-indigo-900"
+                                                                  : isShadedHour
+                                                                    ? "bg-slate-100 text-slate-800"
+                                                                    : "bg-white text-slate-800"
+                                                        } ${isHourStart ? "text-sm font-bold" : "text-xs font-medium"} group-hover:bg-sky-100`}
+                                                        scope="row"
+                                                    >
+                                                        <span className="flex items-center gap-1.5">
+                                                            {formatSlot(slot)}–{formatSlot(slot + 1)}
+                                                            {isNow && (
+                                                                <span className="rounded bg-rose-600 px-1 py-px text-[10px] font-bold uppercase text-white">
+                                                                    Now
+                                                                </span>
+                                                            )}
+                                                            {isNight && isHourStart && !isNow && (
+                                                                <span className="text-[10px] font-semibold uppercase text-indigo-500">
+                                                                    Night
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                    </th>
+                                                    {group.grounds.map((ground) => {
+                                                        const clusters = clustersByGround.get(ground.id) ?? [];
+                                                        const cluster = clusters.find(
+                                                            (candidate) => slot >= candidate.startSlot && slot < candidate.endSlot,
+                                                        );
+
+                                                        if (!cluster) {
+                                                            return (
+                                                                <td
+                                                                    className={`h-9 border-r border-r-slate-200 last:border-r-0 group-hover:bg-sky-50 ${rowBorder}`}
+                                                                    key={ground.id}
+                                                                />
+                                                            );
+                                                        }
+
+                                                        if (cluster.startSlot !== slot) {
+                                                            return null; // covered by the rowSpan cell above
+                                                        }
+
                                                         return (
                                                             <td
-                                                                className={`h-8 border-r border-t border-r-slate-100 last:border-r-0 ${
-                                                                    slot % 2 === 0 ? "border-t-slate-200" : "border-dashed border-t-slate-100"
-                                                                }`}
+                                                                className={`border-r border-r-slate-200 p-1 align-top last:border-r-0 ${rowBorder}`}
                                                                 key={ground.id}
-                                                            />
-                                                        );
-                                                    }
-
-                                                    if (cluster.startSlot !== slot) {
-                                                        return null; // covered by the rowSpan cell above
-                                                    }
-
-                                                    return (
-                                                        <td
-                                                            className="border-r border-t border-r-slate-100 border-t-slate-200 p-1 align-top last:border-r-0"
-                                                            key={ground.id}
-                                                            rowSpan={cluster.endSlot - cluster.startSlot}
-                                                        >
-                                                            <div className="flex h-full flex-col gap-1">
-                                                                {cluster.bookings.map((booking) => {
-                                                                    const isPaid = booking.amountPaid >= booking.total;
-                                                                    const isNew = booking.id === highlightBookingId;
-                                                                    return (
-                                                                        <Link
-                                                                            className={`block h-full rounded-md border px-2 py-1.5 transition hover:shadow ${isNew ? "ring-2 ring-indigo-500 ring-offset-1 " : ""}${
-                                                                                isPaid
-                                                                                    ? "border-emerald-300 bg-emerald-50 hover:bg-emerald-100"
-                                                                                    : "border-amber-300 bg-amber-50 hover:bg-amber-100"
-                                                                            }`}
-                                                                            href={`${bookingDetailBasePath}/${booking.id}`}
-                                                                            key={booking.id}
-                                                                        >
-                                                                            <span className="block truncate font-semibold text-slate-900">
-                                                                                {isNew && (
-                                                                                    <span className="mr-1 rounded bg-indigo-600 px-1 py-px text-[10px] font-bold uppercase text-white">
-                                                                                        New
+                                                                rowSpan={cluster.endSlot - cluster.startSlot}
+                                                            >
+                                                                <div className="flex h-full flex-col gap-1">
+                                                                    {cluster.bookings.map((booking) => {
+                                                                        const isPaid = booking.amountPaid >= booking.total;
+                                                                        const isNew = booking.id === highlightBookingId;
+                                                                        return (
+                                                                            <Link
+                                                                                className={`block h-full rounded-md border border-l-4 px-2.5 py-1.5 shadow-sm transition hover:shadow-md ${isNew ? "ring-2 ring-indigo-500 ring-offset-1 " : ""}${
+                                                                                    isPaid
+                                                                                        ? "border-emerald-300 border-l-emerald-600 bg-emerald-100 hover:bg-emerald-200"
+                                                                                        : "border-amber-300 border-l-amber-500 bg-amber-100 hover:bg-amber-200"
+                                                                                }`}
+                                                                                href={`${bookingDetailBasePath}/${booking.id}`}
+                                                                                key={booking.id}
+                                                                            >
+                                                                                <span className="block truncate text-sm font-bold text-slate-950">
+                                                                                    {isNew && (
+                                                                                        <span className="mr-1 rounded bg-indigo-600 px-1 py-px text-[10px] font-bold uppercase text-white">
+                                                                                            New
+                                                                                        </span>
+                                                                                    )}
+                                                                                    {booking.name}
+                                                                                </span>
+                                                                                <span className="block text-xs font-medium text-slate-700">
+                                                                                    {formatTime(booking.startTime)}–{formatTime(booking.endTime)}
+                                                                                </span>
+                                                                                <span
+                                                                                    className={`mt-0.5 inline-block rounded px-1.5 py-px text-xs font-bold ${
+                                                                                        isPaid
+                                                                                            ? "bg-emerald-600 text-white"
+                                                                                            : "bg-amber-500 text-white"
+                                                                                    }`}
+                                                                                >
+                                                                                    {isPaid
+                                                                                        ? `Paid ${currency.format(booking.total)}`
+                                                                                        : `${currency.format(booking.total - booking.amountPaid)} due`}
+                                                                                </span>
+                                                                                {booking.note && (
+                                                                                    <span
+                                                                                        className="mt-1 line-clamp-2 block whitespace-normal break-words text-xs italic text-slate-700"
+                                                                                        title={booking.note}
+                                                                                    >
+                                                                                        Note: {booking.note}
                                                                                     </span>
                                                                                 )}
-                                                                                {booking.name}
-                                                                            </span>
-                                                                            <span className="block text-xs text-slate-600">
-                                                                                {formatTime(booking.startTime)}–{formatTime(booking.endTime)}
-                                                                            </span>
-                                                                            <span
-                                                                                className={`block text-xs font-medium ${
-                                                                                    isPaid ? "text-emerald-700" : "text-amber-700"
-                                                                                }`}
-                                                                            >
-                                                                                {isPaid
-                                                                                    ? `Paid ${currency.format(booking.total)}`
-                                                                                    : `${currency.format(booking.total - booking.amountPaid)} due`}
-                                                                            </span>
-                                                                            {booking.note && (
-                                                                                <span
-                                                                                    className="mt-0.5 line-clamp-2 block whitespace-normal break-words text-xs italic text-slate-600"
-                                                                                    title={booking.note}
-                                                                                >
-                                                                                    Note: {booking.note}
-                                                                                </span>
-                                                                            )}
-                                                                        </Link>
-                                                                    );
-                                                                })}
-                                                            </div>
-                                                        </td>
-                                                    );
-                                                })}
-                                            </tr>
-                                        ))}
+                                                                            </Link>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            </td>
+                                                        );
+                                                    })}
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                 </table>
                             </div>
