@@ -7,6 +7,7 @@ import { bookings } from "@/db/model/booking.model";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { PAYMENTMODE } from "@/db/model/constants";
 import { getBookingAccess } from "@/lib/auth/booking-access";
+import { bumpBookingsVersion } from "@/lib/changes/bookings-version";
 
 const addAdditionalItemValidator = z.object({
     name: z.string().trim().min(1, "Enter an item name.").max(100),
@@ -173,6 +174,7 @@ export async function POST(
             );
         }
 
+        await bumpBookingsVersion();
         return Response.json({ success: true }, { status: 201 });
     } catch (error) {
         console.error("Failed to add an item to the booking:", error);
@@ -299,6 +301,7 @@ export async function DELETE(
             );
         }
 
+        await bumpBookingsVersion();
         return Response.json({ success: true });
     } catch (error) {
         console.error("Failed to remove an item from the booking:", error);

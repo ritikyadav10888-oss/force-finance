@@ -14,6 +14,8 @@ import {
 } from "drizzle-orm";
 import { Suspense } from "react";
 
+import { AutoRefresh } from "@/components/booking/auto-refresh";
+
 import { BookingList, type PaymentFilter } from "@/components/staff/booking-list";
 import { BookingSummaryCards } from "@/components/booking/booking-summary-cards";
 import { db } from "@/db";
@@ -202,6 +204,7 @@ async function StaffPageContent({
 
     return (
         <>
+            <AutoRefresh />
             <div className="bg-slate-100 px-4 pt-8 sm:px-6">
                 <div className="mx-auto max-w-360">
                     <BookingSummaryCards summary={summary} startDate={startDate} endDate={endDate} />

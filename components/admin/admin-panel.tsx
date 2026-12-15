@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { AutoRefresh } from "@/components/booking/auto-refresh";
+
 import { OPEN_HOURS_PER_GROUND, type VenueOverview } from "@/lib/bookings/venue-overview";
 
 const currency = new Intl.NumberFormat("en-IN", {
@@ -46,6 +48,7 @@ export function AdminPanel({
 
     return (
         <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
+            <AutoRefresh />
             <div className="mx-auto max-w-6xl space-y-6">
                 <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div>

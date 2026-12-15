@@ -6,6 +6,7 @@ import { bookings } from "@/db/model/booking.model";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { getBookingAccess } from "@/lib/auth/booking-access";
 import { createPaymentValidator } from "@/validators/payment.validator";
+import { bumpBookingsVersion } from "@/lib/changes/bookings-version";
 
 const removePaymentValidator = z.object({
     paymentId: z.number().int().positive(),
@@ -136,6 +137,7 @@ export async function POST(
             );
         }
 
+        await bumpBookingsVersion();
         return Response.json({ success: true }, { status: 201 });
     } catch (error) {
         console.error("Failed to record a booking payment:", error);
@@ -251,6 +253,7 @@ export async function DELETE(
             );
         }
 
+        await bumpBookingsVersion();
         return Response.json({ success: true });
     } catch (error) {
         console.error("Failed to remove a booking payment:", error);

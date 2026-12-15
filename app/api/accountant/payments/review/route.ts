@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { bumpBookingsVersion } from "@/lib/changes/bookings-version";
 
 const markPaymentsAsReviewedValidator = z.object({
     bookingId: z.number().int().positive(),
@@ -85,6 +86,7 @@ export async function POST(request: Request) {
             );
         }
 
+        await bumpBookingsVersion();
         return Response.json({ success: true });
     } catch (error) {
         console.error("Failed to process accountant payment reviews:", error);

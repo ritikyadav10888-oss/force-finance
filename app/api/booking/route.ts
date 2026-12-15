@@ -7,6 +7,7 @@ import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { createBookingValidator } from "@/validators/booking.validator";
+import { bumpBookingsVersion } from "@/lib/changes/bookings-version";
 
 async function authorizeStaff() {
     const user = await getCurrentUser();
@@ -209,6 +210,7 @@ export async function POST(request: Request) {
             return createdBooking;
         });
 
+        await bumpBookingsVersion();
         return Response.json({ booking }, { status: 201 });
     } catch (error) {
         if (error instanceof GroundAlreadyBookedError) {

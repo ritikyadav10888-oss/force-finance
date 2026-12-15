@@ -1,6 +1,8 @@
 import { and, count, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
 import Link from "next/link";
 
+import { AutoRefresh } from "@/components/booking/auto-refresh";
+
 import { db } from "@/db";
 import { BookingSummaryCards } from "@/components/booking/booking-summary-cards";
 import { bookings } from "@/db/model/booking.model";
@@ -200,6 +202,7 @@ export async function AccountantPaymentDashboard({
 
     return (
         <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
+            <AutoRefresh />
             <div className="mx-auto max-w-6xl space-y-6">
                 <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                     <p className="text-sm font-semibold uppercase tracking-widest text-indigo-600">

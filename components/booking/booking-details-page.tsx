@@ -7,6 +7,7 @@ import {
     AdditionalItemForm,
     RemoveAdditionalItemButton,
 } from "@/components/booking/additional-item-form";
+import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { BookingNoteEditor } from "@/components/booking/booking-note-editor";
 import { DeleteBookingButton } from "@/components/booking/delete-booking-button";
 import { PaymentRecords } from "@/components/booking/payment-records";
@@ -153,6 +154,7 @@ async function BookingDetails({
 
     return (
         <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
+            <AutoRefresh />
             <div className="mx-auto max-w-4xl space-y-6">
                 <Link
                     className="text-sm font-medium text-indigo-600 hover:text-indigo-700"

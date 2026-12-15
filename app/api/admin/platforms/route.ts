@@ -4,6 +4,7 @@ import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { and, eq } from "drizzle-orm";
 import { authorizeAdminApi } from "@/lib/auth/admin-api";
 import { createGroundValidator } from "@/validators/admin/create-ground.validator";
+import { bumpBookingsVersion } from "@/lib/changes/bookings-version";
 
 export async function POST(request: Request) {
     const authorizationError = await authorizeAdminApi();
@@ -75,6 +76,7 @@ export async function POST(request: Request) {
             throw new Error("Platform insert returned no row.");
         }
 
+        await bumpBookingsVersion();
         return Response.json({ platform: createdPlatform }, { status: 201 });
     } catch (error) {
         console.error("Failed to create platform:", error);

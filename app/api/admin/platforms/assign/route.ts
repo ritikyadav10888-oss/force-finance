@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { authorizeAdminApi } from "@/lib/auth/admin-api";
+import { bumpBookingsVersion } from "@/lib/changes/bookings-version";
 
 const assignPlatformSchema = z.object({
     platformId: z.number().int().positive(),
@@ -58,6 +59,7 @@ export async function POST(request: Request) {
         .returning();
 
     if (assignedPlatform) {
+        await bumpBookingsVersion();
         return Response.json({ platform: assignedPlatform });
     }
 

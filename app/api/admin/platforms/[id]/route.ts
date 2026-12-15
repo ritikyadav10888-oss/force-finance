@@ -5,6 +5,7 @@ import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { authorizeAdminApi } from "@/lib/auth/admin-api";
 import { updateGroundValidator } from "@/validators/admin/create-ground.validator";
+import { bumpBookingsVersion } from "@/lib/changes/bookings-version";
 
 function parseId(value: string): number | null {
     const id = Number(value);
@@ -85,6 +86,7 @@ export async function PATCH(
             return Response.json({ error: "Ground not found." }, { status: 404 });
         }
 
+        await bumpBookingsVersion();
         return Response.json({ platform: updatedPlatform });
     } catch (error) {
         console.error("Failed to update ground:", error);
@@ -114,6 +116,7 @@ export async function DELETE(
             return Response.json({ error: "Ground not found." }, { status: 404 });
         }
 
+        await bumpBookingsVersion();
         return Response.json({ success: true });
     } catch (error) {
         console.error("Failed to delete ground:", error);

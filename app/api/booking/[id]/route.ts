@@ -7,6 +7,7 @@ import { bookingTurfPlatforms } from "@/db/model/bookingTurfPlatform.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { getBookingAccess } from "@/lib/auth/booking-access";
 import { createBookingValidator, updateBookingNoteValidator } from "@/validators/booking.validator";
+import { bumpBookingsVersion } from "@/lib/changes/bookings-version";
 
 class BookingUpdateError extends Error {
     constructor(
@@ -165,6 +166,7 @@ export async function PUT(
                 .run();
         });
 
+        await bumpBookingsVersion();
         return Response.json({ success: true, booking: { id: bookingId } });
     } catch (error) {
         if (error instanceof BookingUpdateError) {
@@ -226,6 +228,7 @@ export async function PATCH(
             return Response.json({ error: "Booking not found." }, { status: 404 });
         }
 
+        await bumpBookingsVersion();
         return Response.json({ success: true, note: updated[0].note });
     } catch (error) {
         console.error("Failed to update the booking note:", error);
@@ -297,6 +300,7 @@ export async function DELETE(
             );
         }
 
+        await bumpBookingsVersion();
         return Response.json({ success: true });
     } catch (error) {
         console.error("Failed to delete a booking:", error);
