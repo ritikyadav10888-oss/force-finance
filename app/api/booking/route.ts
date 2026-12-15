@@ -3,6 +3,7 @@ import { and, asc, eq, gt, inArray, lt, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings } from "@/db/model/booking.model";
 import { bookingTurfPlatforms } from "@/db/model/bookingTurfPlatform.model";
+import { paymentRecords } from "@/db/model/paymentRecords.model";
 import { turf } from "@/db/model/turf.model";
 import { turfPlatform } from "@/db/model/turfPlatform.model";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -198,8 +199,11 @@ export async function POST(request: Request) {
             }
 
             const created: { id: number; date: string }[] = [];
+            const advance = validation.data.advanceAmount ?? 0;
 
             for (const date of dates) {
+                // An advance already received belongs to the main date's booking.
+                const advanceHere = created.length === 0 ? advance : 0;
                 const [createdBooking] = await transaction
                     .insert(bookings)
                     .values({
@@ -211,7 +215,8 @@ export async function POST(request: Request) {
                         name: validation.data.name,
                         contactNumber: validation.data.contactNumber,
                         total: validation.data.total,
-                        paymentStatus: "PENDING",
+                        totalAmountPaid: advanceHere,
+                        paymentStatus: advanceHere > 0 && advanceHere >= validation.data.total ? "PAID" : "PENDING",
                         platform: validation.data.platform,
                         note: validation.data.note || null,
                     })
@@ -231,6 +236,20 @@ export async function POST(request: Request) {
                         })),
                     )
                     .run();
+
+                if (advanceHere > 0) {
+                    await transaction
+                        .insert(paymentRecords)
+                        .values({
+                            bookingId: createdBooking.id,
+                            amount: advanceHere,
+                            paymentMode: validation.data.advanceMode ?? "UPI",
+                            paymentDescription: validation.data.advanceDetails
+                                ? `Advance: ${validation.data.advanceDetails}`
+                                : "Advance received when booking",
+                        })
+                        .run();
+                }
 
                 created.push({ id: createdBooking.id, date });
             }

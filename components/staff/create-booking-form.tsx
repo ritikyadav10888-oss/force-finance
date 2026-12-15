@@ -182,11 +182,15 @@ export function CreateBookingForm({
                   total: "",
                   platform: "",
                   note: "",
+                  advanceAmount: "",
+                  advanceMode: "UPI",
+                  advanceDetails: "",
               },
     });
 
     const selectedTurfId = useWatch({ control, name: "turfId" });
     const totalPrice = useWatch({ control, name: "total" });
+    const advanceAmount = useWatch({ control, name: "advanceAmount" });
     const selectedDate = useWatch({ control, name: "date" });
     const startTime = useWatch({ control, name: "startTime" });
     const endTime = useWatch({ control, name: "endTime" });
@@ -671,6 +675,81 @@ export function CreateBookingForm({
                     </label>
                 )}
             />
+
+            {!isEditing && (
+                <section className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h2 className="text-sm font-semibold text-slate-900">
+                            Advance received <span className="font-normal text-slate-500">(optional)</span>
+                        </h2>
+                        <p className="text-xs text-slate-500">
+                            {bookingDateCount > 1
+                                ? "Saved as a payment on the main date's booking"
+                                : "Saved as the booking's first payment"}
+                        </p>
+                    </div>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                        <Controller
+                            name="advanceAmount"
+                            control={control}
+                            render={({ field, fieldState: { error } }) => (
+                                <label className="block text-sm font-medium text-slate-700">
+                                    Amount (₹)
+                                    <input
+                                        {...field}
+                                        value={field.value ?? ""}
+                                        className={fieldClassName}
+                                        min="0"
+                                        max="1000000"
+                                        placeholder="0"
+                                        step="1"
+                                        type="number"
+                                    />
+                                    {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
+                                </label>
+                            )}
+                        />
+                        <Controller
+                            name="advanceMode"
+                            control={control}
+                            render={({ field }) => (
+                                <label className="block text-sm font-medium text-slate-700">
+                                    Paid by
+                                    <select {...field} value={field.value ?? "UPI"} className={fieldClassName}>
+                                        <option value="UPI">UPI / G-pay / online</option>
+                                        <option value="CASH">Cash</option>
+                                    </select>
+                                </label>
+                            )}
+                        />
+                        <Controller
+                            name="advanceDetails"
+                            control={control}
+                            render={({ field, fieldState: { error } }) => (
+                                <label className="block text-sm font-medium text-slate-700">
+                                    Details <span className="font-normal text-slate-500">(optional)</span>
+                                    <input
+                                        {...field}
+                                        value={field.value ?? ""}
+                                        className={fieldClassName}
+                                        maxLength={200}
+                                        placeholder="e.g. Paid to PK account, Playo"
+                                        type="text"
+                                    />
+                                    {error && <span className="mt-1 block text-sm text-red-700">{error.message}</span>}
+                                </label>
+                            )}
+                        />
+                    </div>
+                    {Number(advanceAmount || 0) > 0 && (
+                        <p className="mt-2 text-sm text-emerald-800">
+                            Balance after advance: ₹
+                            {Math.max(0, Number(totalPrice || 0) - Number(advanceAmount || 0)).toLocaleString("en-IN")}
+                            {bookingDateCount > 1 ? " on the main date" : ""}
+                        </p>
+                    )}
+                </section>
+            )}
 
             <Controller
                 name="note"

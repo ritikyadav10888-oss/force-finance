@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AVAILABLEPLATFORMS } from "@/db/model/constants";
+import { AVAILABLEPLATFORMS, PAYMENTMODE } from "@/db/model/constants";
 
 export const BOOKING_NOTE_MAX_LENGTH = 500;
 
@@ -72,7 +72,23 @@ export const createBookingValidator = z.object({
         .max(1_000_000, "Total price is too high."),
     platform: z.string().min(1, "Select a booking platform.").pipe(z.enum(AVAILABLEPLATFORMS)),
     note: noteField,
+    // Creating only: an advance already received, saved as the booking's first payment.
+    // With several dates it goes on the main date's booking. Ignored when editing.
+    advanceAmount: z.coerce
+        .number<string>()
+        .int("Advance must be a whole amount.")
+        .nonnegative("Advance cannot be negative.")
+        .max(1_000_000, "Advance is too high.")
+        .optional(),
+    advanceMode: z.enum(PAYMENTMODE).optional(),
+    advanceDetails: z.string().trim().max(200, "Keep the advance details under 200 characters.").optional(),
 }).refine(
+    ({ advanceAmount, total }) => (advanceAmount ?? 0) <= total,
+    {
+        message: "Advance cannot be more than the total price.",
+        path: ["advanceAmount"],
+    },
+).refine(
     ({ startTime, endTime }) => startTime < endTime,
     {
         message: "End time must be later than start time.",
